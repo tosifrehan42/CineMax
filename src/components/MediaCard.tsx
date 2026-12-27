@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   MediaItem,
   WatchStatus,
@@ -7,7 +6,6 @@ import {
   WATCH_STATUS_ORDER,
 } from '../types';
 import { MediaPoster } from './MediaPoster';
-import { popoverMenuVariants } from '../utils/motionSystem';
 import {
   Bookmark,
   Star,
@@ -132,20 +130,20 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
 
   const getButtonAppearance = () => {
     if (!isInWatchlist) {
-      return 'bg-[#0B0E14]/90 md:bg-black/70 md:backdrop-blur-md text-white/85 border-white/15 hover:text-white hover:bg-black/90 hover:border-amber-400/50';
+      return 'bg-white/92 text-[#111827] border-[#E5E7EB] hover:bg-white hover:border-[#E11D2E] hover:text-[#E11D2E] shadow-sm';
     }
     switch (watchlistStatus) {
       case 'completed':
-        return 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm';
+        return 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
       case 'watching':
-        return 'bg-sky-500 text-slate-950 border-sky-400 shadow-sm';
+        return 'bg-sky-600 text-white border-sky-600 shadow-sm';
       case 'on_hold':
-        return 'bg-amber-500/95 text-slate-950 border-amber-300 shadow-sm';
+        return 'bg-[#374151] text-white border-[#374151] shadow-sm';
       case 'dropped':
-        return 'bg-rose-500/95 text-white border-rose-400 shadow-sm';
+        return 'bg-rose-700 text-white border-rose-700 shadow-sm';
       case 'plan_to_watch':
       default:
-        return 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm';
+        return 'bg-[#E11D2E] text-white border-[#E11D2E] shadow-sm';
     }
   };
 
@@ -173,11 +171,10 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
         }
       }}
     >
-      {/* Portrait 2:3 Poster Surface with Lightweight Border Highlight */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#121721] shadow-md cm-card-glow">
-        {/* Optional Rank Number Badge */}
+      {/* Portrait 2:3 Poster Surface */}
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_8px_20px_-14px_rgba(17,24,39,0.28)] group-hover:shadow-[0_14px_30px_-14px_rgba(17,24,39,0.34)] transition-shadow">
         {rankBadge && (
-          <div className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-md bg-[#0B0E14]/95 md:bg-black/80 md:backdrop-blur-md border border-amber-400/30 flex items-center justify-center text-[11px] font-mono font-bold text-amber-400 shadow-sm">
+          <div className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-white/95 border border-[#E5E7EB] flex items-center justify-center text-[11px] font-mono font-bold text-[#E11D2E] shadow-sm">
             #{rankBadge}
           </div>
         )}
@@ -190,14 +187,14 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
             aria-label={
               isInWatchlist
                 ? `Watchlist status: ${WATCH_STATUS_LABELS[watchlistStatus]}. Click to change`
-                : 'Add to Watchlist'
+                : 'Add to Checklist'
             }
             aria-expanded={menuOpen}
-            className={`relative w-8 h-8 rounded-lg border transition-colors active:scale-90 flex items-center justify-center before:absolute before:-inset-1.5 before:content-[''] ${getButtonAppearance()}`}
+            className={`relative w-8 h-8 rounded-full border transition-colors active:scale-90 flex items-center justify-center before:absolute before:-inset-1.5 before:content-[''] ${getButtonAppearance()}`}
             title={
               isInWatchlist
                 ? `${WATCH_STATUS_LABELS[watchlistStatus]} (Click to change)`
-                : 'Add to Watchlist'
+                : 'Add to Checklist'
             }
           >
             {isInWatchlist ? (
@@ -207,74 +204,67 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
             )}
           </button>
 
-          {/* Status Popover Menu (Only mounts when opened) */}
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                variants={popoverMenuVariants}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 mt-1.5 w-44 max-w-[calc(100vw-2rem)] rounded-xl cm-glass-popover p-1.5 z-40 origin-top-right"
-              >
-                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-b border-white/10 mb-1">
-                  Watchlist Status
-                </div>
-                {WATCH_STATUS_ORDER.map((st) => {
-                  const active = isInWatchlist && watchlistStatus === st;
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={(e) => handleSelectStatus(e, st)}
-                      className={`w-full flex items-center justify-between px-2.5 py-2 sm:py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-amber-500/20 text-amber-300 font-semibold'
-                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        {renderStatusIcon(st, 'w-3.5 h-3.5')}
-                        <span>{WATCH_STATUS_LABELS[st]}</span>
-                      </span>
-                      {active && <Check className="w-3 h-3 text-amber-400 stroke-[2.5]" />}
-                    </button>
-                  );
-                })}
+          {menuOpen && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 mt-1.5 w-44 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-[#E5E7EB] shadow-xl p-1.5 z-40 origin-top-right"
+            >
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] border-b border-[#F3F4F6] mb-1">
+                Checklist Status
+              </div>
+              {WATCH_STATUS_ORDER.map((st) => {
+                const active = isInWatchlist && watchlistStatus === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={(e) => handleSelectStatus(e, st)}
+                    className={`w-full flex items-center justify-between px-2.5 py-2 sm:py-1.5 rounded-xl text-xs transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[#E11D2E]/10 text-[#E11D2E] font-semibold'
+                        : 'text-[#374151] hover:bg-[#F3F4F6] hover:text-[#111827]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      {renderStatusIcon(st, 'w-3.5 h-3.5')}
+                      <span>{WATCH_STATUS_LABELS[st]}</span>
+                    </span>
+                    {active && <Check className="w-3 h-3 text-[#E11D2E] stroke-[2.5]" />}
+                  </button>
+                );
+              })}
 
-                {isInWatchlist && (
-                  <div className="mt-1 pt-1 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={handleRemove}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs text-red-300 hover:bg-red-500/15 hover:text-red-200 transition-colors whitespace-nowrap"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Remove</span>
-                    </button>
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+              {isInWatchlist && (
+                <div className="mt-1 pt-1 border-t border-[#F3F4F6]">
+                  <button
+                    type="button"
+                    onClick={handleRemove}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs text-rose-600 hover:bg-rose-50 transition-colors whitespace-nowrap"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Poster Artwork */}
-        <MediaPoster media={media} aspect="poster" className="w-full h-full" />
+        <MediaPoster media={media} aspect="poster" className="w-full h-full border-0 rounded-none" />
 
         {/* Progress Bar for TV Shows or Watching Status */}
         {(tvProgressPct > 0 || watchlistStatus === 'watching') && (
-          <div className="absolute bottom-0 inset-x-0 z-20 h-1 bg-black/80">
+          <div className="absolute bottom-0 inset-x-0 z-20 h-1 bg-black/55">
             <div
-              className="h-full bg-amber-400 transition-[width] duration-200"
+              className="h-full bg-[#E11D2E] transition-[width] duration-200"
               style={{ width: `${tvProgressPct > 0 ? tvProgressPct : 25}%` }}
             />
           </div>
         )}
 
-        {/* Desktop Restrained Hover Quick-Action Overlay */}
-        <div className="hidden md:flex absolute inset-0 z-10 bg-gradient-to-t from-[#0A0D12] via-[#0A0D12]/55 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex-col justify-end p-3 pointer-events-none">
+        {/* Desktop Hover Quick-Action Overlay */}
+        <div className="hidden md:flex absolute inset-0 z-10 bg-gradient-to-t from-[#0D0F12]/90 via-[#0D0F12]/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex-col justify-end p-2.5 pointer-events-none">
           <div className="flex items-center gap-1.5 pointer-events-auto">
             {onPlayTrailer && (
               <button
@@ -283,10 +273,10 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
                   e.stopPropagation();
                   onPlayTrailer(media);
                 }}
-                className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-[11px] shadow-md transition-colors"
+                className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-full bg-[#E11D2E] hover:bg-[#C81827] active:scale-95 text-white font-semibold text-[11px] shadow-md transition-colors"
                 title={`Watch ${media.title} trailer`}
               >
-                <Play className="w-3 h-3 fill-slate-950" />
+                <Play className="w-3 h-3 fill-white" />
                 <span>Trailer</span>
               </button>
             )}
@@ -298,7 +288,7 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
               }}
               className={`${
                 onPlayTrailer ? 'px-2.5' : 'flex-1 px-2.5'
-              } flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 text-white font-semibold text-[11px] border border-white/15 transition-colors`}
+              } flex items-center justify-center gap-1 py-1.5 rounded-full bg-white/95 hover:bg-white active:scale-95 text-[#111827] font-semibold text-[11px] shadow-md transition-colors`}
               title="View Details"
             >
               <Info className="w-3 h-3" />
@@ -308,29 +298,29 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
         </div>
       </div>
 
-      {/* Unboxed Clean Card Metadata */}
-      <div className="mt-2 px-0.5">
+      {/* Unboxed Clean Light Card Metadata */}
+      <div className="mt-2.5 px-0.5">
         <h3
-          className={`font-semibold text-white tracking-tight group-hover:text-amber-400 transition-colors line-clamp-1 ${
+          className={`font-semibold text-[#111827] tracking-tight group-hover:text-[#E11D2E] transition-colors line-clamp-1 ${
             compact ? 'text-xs sm:text-sm' : 'text-sm'
           }`}
         >
           {media.title}
         </h3>
 
-        <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-slate-400">
+        <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-[#6B7280]">
           <div className="flex items-center gap-1 truncate">
-            <span className="tabular-nums font-medium text-slate-300">
+            <span className="tabular-nums font-medium text-[#4B5563]">
               {media.year > 0 ? media.year : 'TBA'}
             </span>
-            <span aria-hidden="true" className="text-slate-600">
+            <span aria-hidden="true" className="text-[#D1D5DB]">
               ·
             </span>
             <span className="truncate">{durationOrSeasonText}</span>
           </div>
 
-          <div className="flex items-center gap-0.5 text-amber-400 font-mono font-semibold shrink-0">
-            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+          <div className="flex items-center gap-0.5 text-[#111827] font-mono font-semibold shrink-0">
+            <Star className="w-2.5 h-2.5 fill-[#E11D2E] text-[#E11D2E]" />
             <span className="tabular-nums text-[11px]">
               {media.rating > 0 ? media.rating.toFixed(1) : 'NR'}
             </span>

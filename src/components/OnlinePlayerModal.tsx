@@ -6,6 +6,7 @@ import {
   WatchedEpisodeEntry,
 } from '../types';
 import {
+  mobileModalOpacityVariants,
   modalBackdropVariants,
   modalPanelVariants,
   reducedMotionVariants,
@@ -92,7 +93,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
   const [embedBlocked, setEmbedBlocked] = useState<boolean>(false);
   const [embedErrorReason, setEmbedErrorReason] = useState<string | null>(null);
   const [thumbFallback, setThumbFallback] = useState<boolean>(false);
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -329,7 +330,13 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
       aria-label={`${media.title} Online Player`}
     >
       <motion.div
-        variants={prefersReducedMotion ? reducedMotionVariants : modalPanelVariants}
+        variants={
+          prefersReducedMotion
+            ? reducedMotionVariants
+            : isMobileViewport
+            ? mobileModalOpacityVariants
+            : modalPanelVariants
+        }
         initial="hidden"
         animate="visible"
         exit="exit"
@@ -345,12 +352,12 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg cm-glass-control text-slate-200 hover:text-white text-xs font-semibold shrink-0"
               title="Return to details"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#E11D2E]" />
               <span>Back to Details</span>
             </button>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[11px] text-amber-400 font-medium">
+              <div className="flex items-center gap-2 text-[11px] text-[#E11D2E] font-medium">
                 {media.type === 'tv' ? (
                   <Tv className="w-3.5 h-3.5 shrink-0" />
                 ) : (
@@ -416,7 +423,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
               /* No Authorized Source State */
               <div className="px-6 py-10 text-center max-w-md space-y-4">
                 <div className="w-12 h-12 rounded-2xl bg-slate-800/90 border border-white/10 flex items-center justify-center mx-auto text-slate-400">
-                  <AlertCircle className="w-6 h-6 text-amber-400" />
+                  <AlertCircle className="w-6 h-6 text-[#E11D2E]" />
                 </div>
                 <div className="space-y-1.5">
                   <h4 className="font-['Outfit'] text-lg font-bold text-white">
@@ -450,7 +457,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition-all"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold text-xs sm:text-sm transition-all"
                       >
                         <span>Search Official Channels on YouTube</span>
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -474,7 +481,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                     onClick={handleClosePlayer}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs sm:text-sm border border-white/10 transition-all"
                   >
-                    <ArrowLeft className="w-4 h-4 text-amber-400" />
+                    <ArrowLeft className="w-4 h-4 text-[#E11D2E]" />
                     <span>Return to Title Details</span>
                   </button>
                 </div>
@@ -482,7 +489,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
             ) : embedBlocked ? (
               /* Restricted / Unavailable Video Fallback State */
               <div className="px-6 py-10 text-center max-w-lg space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400">
+                <div className="w-12 h-12 rounded-2xl bg-[#E11D2E]/8 border border-[#E11D2E]/30 flex items-center justify-center mx-auto text-[#E11D2E]">
                   <AlertCircle className="w-6 h-6" />
                 </div>
                 <div className="space-y-1.5">
@@ -499,9 +506,9 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                     href={activeSource.officialWatchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold text-xs sm:text-sm shadow-lg shadow-[#E11D2E]/20 transition-all"
                   >
-                    <Play className="w-4 h-4 fill-slate-950" />
+                    <Play className="w-4 h-4 fill-white" />
                     <span>Watch on Official YouTube Channel</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
@@ -538,13 +545,13 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                     type="button"
                     onClick={handleStartPlayback}
                     aria-label={`Start playing ${media.title}`}
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 flex items-center justify-center shadow-2xl shadow-amber-500/40 transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#E11D2E] hover:bg-[#C81827] text-white flex items-center justify-center shadow-2xl shadow-[#E11D2E]/40 transition-all transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#E11D2E]"
                   >
-                    <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-slate-950 ml-1" />
+                    <Play className="w-7 h-7 sm:w-8 sm:h-8 fill-white ml-1" />
                   </button>
 
                   <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-amber-300 font-medium">
+                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-[#C81827] font-medium">
                       <span>
                         {activeSource.contentKind === 'full_episode'
                           ? `Season ${activeSource.seasonNumber} · Episode ${activeSource.episodeNumber}`
@@ -575,9 +582,9 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                     <button
                       type="button"
                       onClick={handleStartPlayback}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition-all"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold text-xs sm:text-sm shadow-lg shadow-[#E11D2E]/20 transition-all"
                     >
-                      <Play className="w-4 h-4 fill-slate-950" />
+                      <Play className="w-4 h-4 fill-white" />
                       <span>
                         {activeSource.contentKind === 'full_episode'
                           ? 'Play Full Episode'
@@ -602,7 +609,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
               <>
                 {!iframeLoaded && (
                   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#070A0F]">
-                    <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+                    <Loader2 className="w-8 h-8 text-[#E11D2E] animate-spin" />
                     <p className="text-xs text-slate-400 font-medium">
                       Connecting to official YouTube stream…
                     </p>
@@ -671,14 +678,14 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                       ·
                     </span>
                     <span className="inline-flex items-center gap-1 text-slate-300">
-                      <Globe className="w-3.5 h-3.5 text-amber-400" />
+                      <Globe className="w-3.5 h-3.5 text-[#E11D2E]" />
                       <span>{activeSource.languageLabel}</span>
                     </span>
                     <span aria-hidden="true" className="text-slate-600">
                       ·
                     </span>
                     <span className="inline-flex items-center gap-1 font-mono text-slate-300 tabular-nums">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
+                      <Clock className="w-3.5 h-3.5 text-[#E11D2E]" />
                       <span>{formatDurationLabel(activeSource.durationMinutes)}</span>
                     </span>
                   </div>
@@ -711,7 +718,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSelectSource(nextSource, true)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold transition-colors"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E11D2E]/11 hover:bg-[#E11D2E]/19 text-[#C81827] border border-[#E11D2E]/30 text-xs font-semibold transition-colors"
                       >
                         <span>
                           Next (S{String(nextSource.seasonNumber).padStart(2, '0')}E
@@ -756,7 +763,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                 <div className="pt-4 border-t border-white/10 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Tv className="w-4 h-4 text-amber-400" />
+                      <Tv className="w-4 h-4 text-[#E11D2E]" />
                       <h4 className="font-['Outfit'] text-sm font-bold text-white">
                         Verified Playable Episodes ({lookup.sources.length})
                       </h4>
@@ -785,7 +792,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                               }}
                               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                                 isSelected
-                                  ? 'bg-amber-400 text-slate-950'
+                                  ? 'bg-[#E11D2E] text-white'
                                   : 'cm-glass-control text-slate-300 hover:text-white'
                               }`}
                             >
@@ -815,7 +822,7 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                           onClick={() => handleSelectSource(epSource, true)}
                           className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition-all ${
                             isCurrent
-                              ? 'bg-amber-500/15 border-amber-400/50 text-white shadow-sm'
+                              ? 'bg-[#E11D2E]/11 border-[#E11D2E]/50 text-white shadow-sm'
                               : 'bg-slate-900/60 border-white/5 text-slate-300 hover:border-white/15 hover:bg-slate-900'
                           }`}
                         >
@@ -823,15 +830,15 @@ export const OnlinePlayerModal: React.FC<OnlinePlayerModalProps> = ({
                             <div
                               className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                                 isCurrent
-                                  ? 'bg-amber-400 text-slate-950'
-                                  : 'bg-white/5 text-amber-400'
+                                  ? 'bg-[#E11D2E] text-white'
+                                  : 'bg-white/5 text-[#E11D2E]'
                               }`}
                             >
                               <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 text-xs">
-                                <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
+                                <span className="font-mono font-bold text-[#E11D2E] tabular-nums shrink-0">
                                   S{String(epSource.seasonNumber || 1).padStart(2, '0')}E
                                   {String(epSource.episodeNumber || 1).padStart(2, '0')}
                                 </span>

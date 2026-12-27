@@ -117,21 +117,21 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
         <div className="min-w-0 flex-1 space-y-0.5 sm:space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {icon && (
-              <span className="inline-flex items-center justify-center text-amber-400 shrink-0">
+              <span className="inline-flex items-center justify-center text-[#E11D2E] shrink-0">
                 {icon}
               </span>
             )}
-            <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-white tracking-tight leading-snug">
+            <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] tracking-tight leading-snug">
               {title}
             </h2>
             {badgeText && (
-              <span className="inline-flex items-center px-2 py-0.5 text-[10px] leading-none font-mono font-semibold uppercase tracking-wider rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+              <span className="inline-flex items-center px-2 py-0.5 text-[10px] leading-none font-mono font-semibold uppercase tracking-wider rounded-full bg-[#E11D2E]/10 text-[#E11D2E] border border-[#E11D2E]/20 shrink-0">
                 {badgeText}
               </span>
             )}
           </div>
           {subtitle && (
-            <p className="text-[11px] sm:text-[13px] text-slate-400 leading-snug sm:leading-relaxed line-clamp-1 sm:truncate">
+            <p className="text-[11px] sm:text-[13px] text-[#6B7280] leading-snug sm:leading-relaxed line-clamp-1 sm:truncate">
               {subtitle}
             </p>
           )}
@@ -145,7 +145,7 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
               onClick={() => handleScrollBy('left')}
               disabled={!canScrollLeft}
               aria-label={`Scroll ${title} left`}
-              className="p-1.5 rounded-lg cm-glass-control text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none"
+              className="p-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB] shadow-xs disabled:opacity-35 disabled:pointer-events-none transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -154,7 +154,7 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
               onClick={() => handleScrollBy('right')}
               disabled={!canScrollRight}
               aria-label={`Scroll ${title} right`}
-              className="p-1.5 rounded-lg cm-glass-control text-slate-300 hover:text-white disabled:opacity-25 disabled:pointer-events-none"
+              className="p-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB] shadow-xs disabled:opacity-35 disabled:pointer-events-none transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -164,7 +164,7 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
             <button
               type="button"
               onClick={onExploreAll}
-              className="group/explore min-h-[32px] px-1.5 sm:px-0 sm:pl-1 text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-0.5 transition-colors whitespace-nowrap active:scale-[0.97]"
+              className="group/explore min-h-[32px] px-1.5 sm:px-0 sm:pl-1 text-xs font-semibold text-[#6B7280] hover:text-[#E11D2E] flex items-center gap-0.5 transition-colors whitespace-nowrap active:scale-[0.97]"
             >
               <span>{exploreLabel}</span>
               <ChevronRight className="w-3.5 h-3.5 shrink-0 transition-transform group-hover/explore:translate-x-0.5" />
@@ -173,14 +173,14 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
         </div>
       </div>
 
-      {/* Horizontal Scroll Track */}
+      {/* Horizontal Scroll Track (No scroll-smooth so CSS does not fight user-driven touch momentum scrolling) */}
       <div
         ref={scrollContainerRef}
         onKeyDown={handleCarouselKeyDown}
         tabIndex={0}
         role="region"
         aria-label={title}
-        className="flex items-stretch gap-3 min-[380px]:gap-3.5 sm:gap-4 overflow-x-auto pb-2 pt-0.5 scroll-smooth snap-x snap-mandatory touch-auto overscroll-x-contain focus:outline-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className="flex items-stretch gap-3 min-[380px]:gap-3.5 sm:gap-4 overflow-x-auto pb-2 pt-0.5 snap-x snap-mandatory touch-auto overscroll-x-contain focus:outline-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {uniqueItems.map((item, idx) => {
           const rankNum = idx + 1;
@@ -190,12 +190,12 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
                 key={item.id}
                 className="snap-start shrink-0 flex items-end w-[162px] min-[380px]:w-[178px] sm:w-[215px] md:w-[235px] lg:w-[250px] group/top10"
               >
-                {/* Sculpted Top 10 Rank Numeral (Proportional on Mobile, Oversized on Desktop) */}
+                {/* Sculpted Top 10 Rank Numeral (Readable on Light Surface) */}
                 <div
                   aria-hidden="true"
-                  className="select-none font-['Plus_Jakarta_Sans'] font-black text-4xl min-[380px]:text-5xl sm:text-7xl lg:text-8xl leading-none tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-amber-400/90 via-slate-400/40 to-slate-900/20 pr-0.5 sm:pr-1.5 pb-6 shrink-0"
+                  className="select-none font-['Plus_Jakarta_Sans'] font-black text-4xl min-[380px]:text-5xl sm:text-7xl lg:text-8xl leading-none tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-[#111827]/90 via-[#374151]/55 to-[#E11D2E]/25 pr-0.5 sm:pr-1.5 pb-6 shrink-0"
                   style={{
-                    WebkitTextStroke: '1.25px rgba(245, 158, 11, 0.45)',
+                    WebkitTextStroke: '1px rgba(17, 24, 39, 0.25)',
                   }}
                 >
                   {rankNum}
@@ -244,6 +244,31 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
   );
 };
 
+const didRowWatchlistStateChange = (
+  items: MediaItem[],
+  prevIsIn: (id: string) => boolean,
+  nextIsIn: (id: string) => boolean,
+  prevStatus?: (id: string) => WatchStatus | undefined,
+  nextStatus?: (id: string) => WatchStatus | undefined,
+  prevEps?: (id: string) => number,
+  nextEps?: (id: string) => number
+): boolean => {
+  if (
+    prevIsIn === nextIsIn &&
+    prevStatus === nextStatus &&
+    prevEps === nextEps
+  ) {
+    return false;
+  }
+  for (let i = 0; i < items.length; i++) {
+    const id = items[i].id;
+    if (prevIsIn(id) !== nextIsIn(id)) return true;
+    if (prevStatus?.(id) !== nextStatus?.(id)) return true;
+    if ((prevEps?.(id) || 0) !== (nextEps?.(id) || 0)) return true;
+  }
+  return false;
+};
+
 export const MediaCarouselRow = React.memo(
   MediaCarouselRowComponent,
   (prev, next) =>
@@ -253,12 +278,19 @@ export const MediaCarouselRow = React.memo(
     prev.isTop10 === next.isTop10 &&
     prev.exploreLabel === next.exploreLabel &&
     prev.items === next.items &&
-    prev.isInWatchlist === next.isInWatchlist &&
-    prev.getWatchlistStatus === next.getWatchlistStatus &&
-    prev.getWatchedEpisodesCount === next.getWatchedEpisodesCount &&
     prev.onToggleWatchlist === next.onToggleWatchlist &&
     prev.onUpdateStatus === next.onUpdateStatus &&
     prev.onRemoveFromWatchlist === next.onRemoveFromWatchlist &&
     prev.onSelectMedia === next.onSelectMedia &&
-    prev.onPlayTrailer === next.onPlayTrailer
+    prev.onPlayTrailer === next.onPlayTrailer &&
+    !didRowWatchlistStateChange(
+      next.items,
+      prev.isInWatchlist,
+      next.isInWatchlist,
+      prev.getWatchlistStatus,
+      next.getWatchlistStatus,
+      prev.getWatchedEpisodesCount,
+      next.getWatchedEpisodesCount
+    )
 );
+

@@ -1,73 +1,486 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { HomeHubMode, TabView, UserProfile } from '../types';
-import { LiquidTabBubble, useLiquidTabBubble } from './LiquidTabBubble';
+import { HomeHubMode, MediaItem, TabView, UserProfile } from '../types';
 import { PWAInstallButton } from './OfflineStatusBanner';
-import { popoverMenuVariants } from '../utils/motionSystem';
+import { usePWAStatus } from '../hooks/usePWAStatus';
 import {
-  Film,
-  Tv,
   Search,
-  Bookmark,
+  Home,
   Compass,
+  Heart,
   User,
+  Settings,
+  Bell,
+  ChevronDown,
+  ChevronRight,
   Dice5,
+  HardDrive,
+  UploadCloud,
+  ShieldCheck,
   LogIn,
   LogOut,
-  HardDrive,
-  ShieldCheck,
-  Home,
+  KeyRound,
   MoreHorizontal,
   X,
+  WifiOff,
+  CheckCircle2,
+  RefreshCw,
+  Calendar,
+  Play,
 } from 'lucide-react';
 
-interface NavbarProps {
+export interface SidebarContinueItem {
+  media: MediaItem;
+  progressLabel: string;
+}
+
+export interface DesktopSidebarProps {
+  currentTab: TabView;
+  onTabChange: (tab: TabView, hubMode?: HomeHubMode) => void;
+  watchlistCount: number;
+  continueWatchingItems: SidebarContinueItem[];
+  onSelectMedia: (media: MediaItem) => void;
+  isAdmin?: boolean;
+  notificationCount: number;
+  isNotificationsOpen: boolean;
+  onOpenSurprise: () => void;
+  onOpenEstimator: () => void;
+  onOpenImportCompleted: () => void;
+  onToggleNotifications: () => void;
+  onOpenAdmin: () => void;
+}
+
+const formatMiniThumb = (url?: string) => {
+  const raw = (url || '').trim();
+  if (!raw) return '';
+  if (raw.includes('image.tmdb.org/t/p/')) {
+    return raw.replace(/\/t\/p\/[^/]+\//, '/t/p/w185/');
+  }
+  return raw;
+};
+
+export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
+  ({
+    currentTab,
+    onTabChange,
+    watchlistCount,
+    continueWatchingItems,
+    onSelectMedia,
+    isAdmin = false,
+    notificationCount,
+    isNotificationsOpen,
+    onOpenSurprise,
+    onOpenEstimator,
+    onOpenImportCompleted,
+    onToggleNotifications,
+    onOpenAdmin,
+  }) => {
+    const primaryLinks: Array<{
+      id: TabView;
+      label: string;
+      icon: React.ReactNode;
+      active: boolean;
+      count?: number;
+      onClick: () => void;
+    }> = [
+      {
+        id: 'home',
+        label: 'Home',
+        icon: <Home className="w-[18px] h-[18px]" />,
+        active: currentTab === 'home',
+        onClick: () => onTabChange('home', 'all'),
+      },
+      {
+        id: 'discover',
+        label: 'Explore',
+        icon: <Compass className="w-[18px] h-[18px]" />,
+        active: currentTab === 'discover',
+        onClick: () => onTabChange('discover'),
+      },
+      {
+        id: 'watchlist',
+        label: 'Favorites',
+        icon: <Heart className="w-[18px] h-[18px]" />,
+        active: currentTab === 'watchlist',
+        count: watchlistCount > 0 ? watchlistCount : undefined,
+        onClick: () => onTabChange('watchlist'),
+      },
+    ];
+
+    const accountLinks: Array<{
+      id: string;
+      label: string;
+      icon: React.ReactNode;
+      active: boolean;
+      onClick: () => void;
+    }> = [
+      {
+        id: 'profile',
+        label: 'Profile',
+        icon: <User className="w-[18px] h-[18px]" />,
+        active: currentTab === 'profile',
+        onClick: () => onTabChange('profile'),
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        icon: <Settings className="w-[18px] h-[18px]" />,
+        active: false,
+        onClick: () => onTabChange('profile'),
+      },
+    ];
+
+    const tools: Array<{
+      id: string;
+      label: string;
+      icon: React.ReactNode;
+      active: boolean;
+      dot?: boolean;
+      isNotificationsTrigger?: boolean;
+      onClick: () => void;
+    }> = [
+      {
+        id: 'surprise',
+        label: 'Surprise Me',
+        icon: <Dice5 className="w-[18px] h-[18px]" />,
+        active: false,
+        onClick: onOpenSurprise,
+      },
+      {
+        id: 'estimator',
+        label: 'Quality & Size Estimator',
+        icon: <HardDrive className="w-[18px] h-[18px]" />,
+        active: currentTab === 'estimator',
+        onClick: onOpenEstimator,
+      },
+      {
+        id: 'import',
+        label: 'Import Completed List',
+        icon: <UploadCloud className="w-[18px] h-[18px]" />,
+        active: false,
+        onClick: onOpenImportCompleted,
+      },
+      {
+        id: 'alerts',
+        label: 'Upcoming & Sync Alerts',
+        icon: <Bell className="w-[18px] h-[18px]" />,
+        active: isNotificationsOpen,
+        dot: notificationCount > 0,
+        isNotificationsTrigger: true,
+        onClick: onToggleNotifications,
+      },
+    ];
+
+    if (isAdmin) {
+      tools.push({
+        id: 'admin',
+        label: 'Admin Console',
+        icon: <ShieldCheck className="w-[18px] h-[18px]" />,
+        active: currentTab === 'admin',
+        onClick: onOpenAdmin,
+      });
+    }
+
+    return (
+      <aside
+        aria-label="Primary sidebar navigation"
+        className="hidden lg:flex flex-col w-[228px] xl:w-[244px] shrink-0 cm-light-sidebar rounded-[24px] p-5 sticky top-5 self-start max-h-[calc(100dvh-2.5rem)] overflow-y-auto cm-sidebar-scroll"
+      >
+        {/* Crisp Red Brand Wordmark */}
+        <button
+          type="button"
+          onClick={() => onTabChange('home', 'all')}
+          className="text-left mb-7 px-2 focus:outline-none group"
+        >
+          <span className="font-['Outfit'] text-[19px] font-extrabold tracking-[0.06em] uppercase text-[#E11D2E] group-hover:text-[#C81525] transition-colors whitespace-nowrap">
+            CINEMAX
+          </span>
+        </button>
+
+        {/* Primary Discovery Links */}
+        <nav className="flex flex-col gap-1">
+          {primaryLinks.map((link) => (
+            <button
+              key={link.id}
+              type="button"
+              onClick={link.onClick}
+              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap ${
+                link.active
+                  ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
+                  : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+              }`}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className={link.active ? 'text-[#E11D2E]' : 'text-[#4B5563]'}>
+                  {link.icon}
+                </span>
+                <span className="truncate">{link.label}</span>
+              </span>
+              {link.active ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E11D2E] shrink-0" aria-hidden="true" />
+              ) : link.count !== undefined ? (
+                <span className="text-[11px] font-mono tabular-nums text-[#6B7280] bg-[#F3F4F6] px-1.5 py-0.5 rounded-full">
+                  {link.count > 99 ? '99+' : link.count}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </nav>
+
+        {/* Divider */}
+        <div className="my-5 border-t border-[#E5E7EB]" />
+
+        {/* Account Links */}
+        <nav className="flex flex-col gap-1">
+          {accountLinks.map((link) => (
+            <button
+              key={link.id}
+              type="button"
+              onClick={link.onClick}
+              className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap ${
+                link.active
+                  ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
+                  : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+              }`}
+            >
+              <span className={link.active ? 'text-[#E11D2E]' : 'text-[#4B5563]'}>
+                {link.icon}
+              </span>
+              <span>{link.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        {/* Divider */}
+        <div className="my-5 border-t border-[#E5E7EB]" />
+
+        {/* Tools Section (Relocated from Desktop Floating Dock) */}
+        <div className="space-y-2">
+          <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight px-1">
+            Tools
+          </h2>
+          <nav aria-label="Utility tools" className="flex flex-col gap-1">
+            {tools.map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={tool.onClick}
+                title={tool.label}
+                aria-label={tool.label}
+                data-notifications-trigger={tool.isNotificationsTrigger ? 'true' : undefined}
+                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left cursor-pointer ${
+                  tool.active
+                    ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
+                    : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                }`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className={tool.active ? 'text-[#E11D2E] shrink-0' : 'text-[#4B5563] shrink-0'}>
+                    {tool.icon}
+                  </span>
+                  <span className="truncate">{tool.label}</span>
+                </span>
+                {tool.active ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E11D2E] shrink-0" aria-hidden="true" />
+                ) : tool.dot ? (
+                  <span className="w-2 h-2 rounded-full bg-[#E11D2E] shrink-0" aria-label="New alerts" />
+                ) : null}
+              </button>
+            ))}
+            <PWAInstallButton sidebar />
+          </nav>
+        </div>
+
+        {/* Divider */}
+        <div className="my-5 border-t border-[#E5E7EB]" />
+
+        {/* Continue Watching (Real Viewing Progress Data) */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight">
+              Continue watching
+            </h2>
+            {continueWatchingItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onTabChange('watchlist')}
+                className="text-[11px] font-medium text-[#6B7280] hover:text-[#E11D2E] transition-colors"
+              >
+                All
+              </button>
+            )}
+          </div>
+
+          {continueWatchingItems.length === 0 ? (
+            <p className="text-[11.5px] leading-relaxed text-[#6B7280] px-1">
+              Mark a film or show as <span className="font-medium text-[#374151]">Watching</span> to track your progress here.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {continueWatchingItems.slice(0, 4).map(({ media, progressLabel }) => {
+                const thumb = formatMiniThumb(media.backdropUrl || media.posterUrl);
+                return (
+                  <button
+                    key={media.id}
+                    type="button"
+                    onClick={() => onSelectMedia(media)}
+                    title={`Open ${media.title} details`}
+                    className="group w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] transition-colors text-left"
+                  >
+                    <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#EAECEF] border border-[#E5E7EB] shrink-0">
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={media.title}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : null}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-[#111827] truncate group-hover:text-[#E11D2E] transition-colors">
+                        {media.title}
+                      </div>
+                      <div className="text-[10.5px] font-medium text-[#6B7280] tabular-nums truncate">
+                        {progressLabel}
+                      </div>
+                    </div>
+                    <span className="w-5 h-5 rounded-full flex items-center justify-center text-[#111827] group-hover:text-[#E11D2E] transition-colors shrink-0">
+                      <Play className="w-2.5 h-2.5 fill-current" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </aside>
+    );
+  }
+);
+
+const EXTRA_GENRES = [
+  'Action',
+  'Comedy',
+  'Crime',
+  'Documentary',
+  'Fantasy',
+  'Horror',
+  'Mystery',
+  'Romance',
+  'Sci-Fi',
+];
+
+export interface NavbarProps {
   currentTab: TabView;
   homeHubMode?: HomeHubMode;
+  activeGenre?: string;
   onTabChange: (tab: TabView, hubMode?: HomeHubMode) => void;
+  onExploreGenre?: (genre: string) => void;
   watchlistCount: number;
   onOpenSurprise: () => void;
   onQuickSearchClick: () => void;
+  onOpenImportCompleted?: () => void;
+  onSelectMedia?: (media: MediaItem) => void;
+  upcomingNotifications?: MediaItem[];
+  userId?: string | null;
+  onManualSync?: () => void;
   isAuthenticated?: boolean;
   isAdmin?: boolean;
   userProfile?: UserProfile | null;
   userEmail?: string | null;
   onOpenAuthModal?: (mode?: 'signin' | 'signup') => void;
+  onOpenChangePassword?: () => void;
   onSignOut?: () => void;
+  notificationsOpen?: boolean;
+  onSetNotificationsOpen?: (open: boolean) => void;
+  continueWatchingItems?: SidebarContinueItem[];
 }
 
 const NavbarComponent: React.FC<NavbarProps> = ({
   currentTab,
   homeHubMode = 'all',
+  activeGenre,
   onTabChange,
+  onExploreGenre,
   watchlistCount,
   onOpenSurprise,
   onQuickSearchClick,
+  onOpenImportCompleted,
+  onSelectMedia,
+  upcomingNotifications = [],
+  userId,
+  onManualSync,
   isAuthenticated = false,
   isAdmin = false,
   userProfile,
   userEmail,
   onOpenAuthModal,
+  onOpenChangePassword,
   onSignOut,
+  notificationsOpen: externalNotifOpen,
+  onSetNotificationsOpen,
+  continueWatchingItems = [],
 }) => {
   const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [internalNotifOpen, setInternalNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const notifOpen = externalNotifOpen !== undefined ? externalNotifOpen : internalNotifOpen;
+  const setNotifOpen = (next: boolean) => {
+    if (onSetNotificationsOpen) {
+      onSetNotificationsOpen(next);
+    } else {
+      setInternalNotifOpen(next);
+    }
+  };
+
+  const moreRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileDrawerRef = useRef<HTMLElement>(null);
+
+  const { isOnline, pendingSyncCount, isSyncing, cacheStats } = usePWAStatus(
+    userId,
+    watchlistCount
+  );
 
   useEffect(() => {
     setAvatarLoadError(false);
   }, [userProfile?.avatarUrl]);
 
-  // Close mobile overflow menu on outside tap or Escape key
   useEffect(() => {
-    if (!mobileMenuOpen) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (moreMenuOpen && moreRef.current && !moreRef.current.contains(target)) {
+        setMoreMenuOpen(false);
+      }
+      if (profileMenuOpen && profileRef.current && !profileRef.current.contains(target)) {
+        setProfileMenuOpen(false);
+      }
+      const clickedNotifTrigger =
+        target instanceof Element && Boolean(target.closest('[data-notifications-trigger="true"]'));
+      if (notifOpen && notifRef.current && !notifRef.current.contains(target) && !clickedNotifTrigger) {
+        setNotifOpen(false);
+      }
+      if (
+        mobileMenuOpen &&
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(target) &&
+        !(mobileDrawerRef.current && mobileDrawerRef.current.contains(target))
+      ) {
         setMobileMenuOpen(false);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setMoreMenuOpen(false);
+        setProfileMenuOpen(false);
+        setNotifOpen(false);
         setMobileMenuOpen(false);
       }
     };
@@ -79,502 +492,859 @@ const NavbarComponent: React.FC<NavbarProps> = ({
       document.removeEventListener('touchstart', handleOutside);
       window.removeEventListener('keydown', handleKey);
     };
+  }, [moreMenuOpen, profileMenuOpen, notifOpen, mobileMenuOpen]);
+
+  // Prevent background body scroll bleed while the mobile side drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
   }, [mobileMenuOpen]);
 
-  const initials = (userProfile?.displayName || userEmail || 'CM')
-    .split(' ')
-    .map((part) => part[0])
+  const displayName =
+    userProfile?.displayName ||
+    userEmail?.split('@')[0] ||
+    (isAuthenticated ? 'Member' : 'Guest');
+
+  const avatarInitials = displayName
+    .split(/\s+/)
+    .map((p) => p[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
 
-  const showAvatarImage = Boolean(userProfile?.avatarUrl && !avatarLoadError);
+  const showAvatarImg = Boolean(userProfile?.avatarUrl && !avatarLoadError);
+  const hasAlertDot = !isOnline || pendingSyncCount > 0 || upcomingNotifications.length > 0;
 
-  const desktopNavItems: Array<{
-    key: string;
-    label: string;
-    tab: TabView;
-    hubMode?: HomeHubMode;
-    isActive: boolean;
-    icon?: React.ReactNode;
-    badge?: number;
-  }> = [
-    {
-      key: 'home-all',
-      label: 'Home',
-      tab: 'home',
-      hubMode: 'all',
-      isActive: currentTab === 'home' && homeHubMode === 'all',
-    },
-    {
-      key: 'home-movies',
-      label: 'Movies',
-      tab: 'home',
-      hubMode: 'movies',
-      isActive: currentTab === 'home' && homeHubMode === 'movies',
-    },
-    {
-      key: 'home-series',
-      label: 'Series',
-      tab: 'home',
-      hubMode: 'series',
-      isActive: currentTab === 'home' && homeHubMode === 'series',
-    },
-    {
-      key: 'discover',
-      label: 'Discover',
-      tab: 'discover',
-      isActive: currentTab === 'discover',
-    },
-    {
-      key: 'watchlist',
-      label: 'Watchlist',
-      tab: 'watchlist',
-      isActive: currentTab === 'watchlist',
-      badge: watchlistCount > 0 ? watchlistCount : undefined,
-    },
-    {
-      key: 'estimator',
-      label: 'Quality & File Size',
-      tab: 'estimator',
-      isActive: currentTab === 'estimator',
-      icon: <HardDrive className="w-3.5 h-3.5 text-amber-400" />,
-    },
-    ...(isAuthenticated && isAdmin
-      ? [
-          {
-            key: 'admin',
-            label: 'Admin',
-            tab: 'admin' as TabView,
-            isActive: currentTab === 'admin',
-            icon: <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />,
-          },
-        ]
-      : []),
-  ];
+  const handleGenrePick = (genre: string) => {
+    setMoreMenuOpen(false);
+    if (onExploreGenre) {
+      onExploreGenre(genre);
+    } else {
+      onTabChange('discover');
+    }
+  };
 
-  const mobileBottomItems: Array<{
-    id: TabView;
-    label: string;
-    icon: React.ReactNode;
-    isActive: boolean;
-    onClick: () => void;
-  }> = [
-    {
-      id: 'home',
-      label: 'Home',
-      icon: <Home className="w-4 h-4" />,
-      isActive: currentTab === 'home',
-      onClick: () => onTabChange('home', homeHubMode),
-    },
-    {
-      id: 'discover',
-      label: 'Discover',
-      icon: <Compass className="w-4 h-4" />,
-      isActive: currentTab === 'discover',
-      onClick: () => onTabChange('discover'),
-    },
-    {
-      id: 'watchlist',
-      label: 'Watchlist',
-      icon: <Bookmark className="w-4 h-4" />,
-      isActive: currentTab === 'watchlist',
-      onClick: () => onTabChange('watchlist'),
-    },
-    {
-      id: 'profile',
-      label: 'Profile',
-      icon: <User className="w-4 h-4" />,
-      isActive: currentTab === 'profile',
-      onClick: () => onTabChange('profile'),
-    },
-  ];
+  const renderNotificationsBody = () => (
+    <div className="space-y-3">
+      {/* Real Sync & Offline Status Card */}
+      <div className="rounded-2xl bg-[#F5F6F8] border border-[#E5E7EB] p-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {!isOnline ? (
+            <span className="w-8 h-8 rounded-full bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center shrink-0">
+              <WifiOff className="w-4 h-4" />
+            </span>
+          ) : isSyncing ? (
+            <span className="w-8 h-8 rounded-full bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            </span>
+          ) : (
+            <span className="w-8 h-8 rounded-full bg-[#F0FDF4] text-[#16A34A] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#111827] truncate">
+              {!isOnline
+                ? 'Offline Mode Active'
+                : isSyncing
+                ? 'Syncing Cloud Checklist…'
+                : pendingSyncCount > 0
+                ? `${pendingSyncCount} Pending Sync`
+                : 'Cloud Synced'}
+            </div>
+            <div className="text-[11px] text-[#6B7280] tabular-nums truncate">
+              {cacheStats.watchlistTitlesCached} cached checklist titles
+            </div>
+          </div>
+        </div>
+        {isOnline && onManualSync && (
+          <button
+            type="button"
+            onClick={onManualSync}
+            disabled={isSyncing}
+            className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-semibold text-[#111827] transition-colors shrink-0 disabled:opacity-50"
+          >
+            Sync
+          </button>
+        )}
+      </div>
 
-  const activeDesktopKey = desktopNavItems.find((item) => item.isActive)?.key ?? null;
-  const activeMobileBottomKey = mobileBottomItems.find((item) => item.isActive)?.id ?? null;
+      {/* Real Upcoming / Recent Releases */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-[#E11D2E]" />
+            Recent &amp; Upcoming
+          </span>
+          <span className="text-[10.5px] font-mono text-[#9CA3AF] tabular-nums">
+            {upcomingNotifications.length}
+          </span>
+        </div>
 
-  const desktopBubble = useLiquidTabBubble(activeDesktopKey, [
-    isAuthenticated,
-    isAdmin,
-    watchlistCount,
-  ]);
-  const mobileHubBubble = useLiquidTabBubble<HomeHubMode>(
-    currentTab === 'home' ? homeHubMode : null,
-    [currentTab]
+        {upcomingNotifications.length === 0 ? (
+          <p className="text-xs text-[#6B7280] px-1 py-2">
+            No upcoming titles loaded yet. Browse Explore to load fresh releases.
+          </p>
+        ) : (
+          <div className="max-h-60 overflow-y-auto flex flex-col gap-1 pr-0.5">
+            {upcomingNotifications.map((item) => {
+              const thumb = formatMiniThumb(item.posterUrl || item.backdropUrl);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    onSelectMedia?.(item);
+                  }}
+                  className="w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] transition-colors text-left"
+                >
+                  <div className="w-9 h-12 rounded-lg overflow-hidden bg-[#EAECEF] border border-[#E5E7EB] shrink-0">
+                    {thumb && (
+                      <img
+                        src={thumb}
+                        alt={item.title}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-semibold text-[#111827] truncate">
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] truncate tabular-nums">
+                      {item.year} · {item.type === 'movie' ? 'Movie' : 'Series'}
+                      {item.rating > 0 ? ` · TMDB ${item.rating.toFixed(1)}` : ''}
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
   );
-  const mobileBottomBubble = useLiquidTabBubble<TabView>(activeMobileBottomKey, [
-    watchlistCount,
-  ]);
 
-  const isSecondaryToolActive = currentTab === 'estimator' || currentTab === 'admin';
+  const isMoviesActive = currentTab === 'home' && homeHubMode === 'movies';
+  const isSeriesActive = currentTab === 'home' && homeHubMode === 'series';
 
   return (
     <>
-      {/* Sticky Inset Top Header (Desktop Rounded Panel + Mobile Unified Rounded Shell) */}
-      <header className="sticky top-0 z-50 w-full pt-[max(env(safe-area-inset-top,0px),0.5rem)] sm:pt-2.5 px-3 sm:px-6 lg:px-8 pointer-events-none">
-        <div className="pointer-events-auto max-w-[1440px] mx-auto cm-glass-nav rounded-[20px] md:rounded-[22px] transition-colors overflow-visible">
-          <div className="px-3 sm:px-5 lg:px-6 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8 min-w-0">
-            {/* Left Zone: Brand Logo + Desktop Navigation */}
-            <div className="flex items-center gap-2 sm:gap-5 lg:gap-7 min-w-0 shrink-0 h-full">
+      {/* ===== DESKTOP HORIZONTAL TOP BAR (Inside White Rounded Shell) ===== */}
+      <header className="hidden lg:flex items-center justify-between gap-4 px-6 pt-5 pb-3 shrink-0">
+        {/* Left: Rounded White Search Pill */}
+        <button
+          type="button"
+          onClick={onQuickSearchClick}
+          className="flex items-center gap-2.5 w-[220px] xl:w-[270px] h-10 px-4 rounded-full bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-[#6B7280] hover:text-[#111827] text-sm shadow-xs transition-colors shrink-0"
+          aria-label="Search movies, series, and directors"
+        >
+          <Search className="w-4 h-4 text-[#6B7280] shrink-0" />
+          <span className="truncate flex-1 text-left">Search</span>
+          <kbd className="text-[10px] font-mono text-[#9CA3AF] bg-[#F3F4F6] px-1.5 py-0.5 rounded border border-[#E5E7EB]">
+            ⌘K
+          </kbd>
+        </button>
+
+        {/* Center: Clean Single-Line Category / Genre Navigation */}
+        <nav aria-label="Categories and genres" className="flex items-center gap-1 xl:gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => onTabChange('home', 'movies')}
+            className={`px-4 py-2 rounded-full text-[13.5px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              isMoviesActive
+                ? 'bg-[#E11D2E] text-white shadow-sm shadow-[#E11D2E]/30'
+                : currentTab === 'home' && homeHubMode === 'all'
+                ? 'bg-[#E11D2E] text-white shadow-sm shadow-[#E11D2E]/30'
+                : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+            }`}
+          >
+            Movies
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onTabChange('home', 'series')}
+            className={`px-3.5 py-2 rounded-full text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+              isSeriesActive
+                ? 'bg-[#E11D2E] text-white font-semibold shadow-sm shadow-[#E11D2E]/30'
+                : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+            }`}
+          >
+            TV Series
+          </button>
+
+          {(['Animation', 'Thriller', 'Drama'] as const).map((genre) => {
+            const active = currentTab === 'discover' && activeGenre === genre;
+            return (
               <button
-                onClick={() => onTabChange('home', 'all')}
-                className="flex items-center gap-2 sm:gap-2.5 min-h-[44px] text-left group focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded-lg shrink-0 active:scale-[0.97] transition-transform"
+                key={genre}
+                type="button"
+                onClick={() => handleGenrePick(genre)}
+                className={`px-3.5 py-2 rounded-full text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#E11D2E] text-white font-semibold shadow-sm shadow-[#E11D2E]/30'
+                    : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+                }`}
               >
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 shadow-md shadow-amber-500/20 shrink-0">
-                  <Film className="w-4 h-4 stroke-[2.5]" />
+                {genre}
+              </button>
+            );
+          })}
+
+          {/* More Genres Dropdown */}
+          <div ref={moreRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setMoreMenuOpen((prev) => !prev)}
+              aria-expanded={moreMenuOpen}
+              className={`flex items-center gap-1 px-3 py-2 rounded-full text-[13.5px] font-medium transition-colors whitespace-nowrap ${
+                moreMenuOpen
+                  ? 'bg-[#EAECEF] text-[#111827]'
+                  : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+              }`}
+            >
+              <span>More</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {moreMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E5E7EB] shadow-xl p-2 z-50">
+                <div className="px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                  Browse Genres
                 </div>
-                <span className="font-['Plus_Jakarta_Sans'] text-lg sm:text-xl font-extrabold tracking-tight text-white whitespace-nowrap group-hover:text-amber-400 transition-colors">
-                  Cine<span className="text-amber-400">Max</span>
-                </span>
-              </button>
-
-              {/* Desktop Primary Navigation with Shared Animated Liquid Glass Water Bubble */}
-              <nav
-                ref={desktopBubble.containerRef}
-                aria-label="Main Navigation"
-                className="relative hidden md:flex items-center h-full gap-1 lg:gap-1.5 text-sm font-medium"
-              >
-                <LiquidTabBubble
-                  controller={desktopBubble}
-                  variant="nav"
-                  className="top-2.5 bottom-2.5 rounded-xl"
-                  showBottomCaustic
-                />
-                {desktopNavItems.map((item) => (
-                  <button
-                    key={item.key}
-                    ref={desktopBubble.registerTab(item.key)}
-                    onClick={() => onTabChange(item.tab, item.hubMode)}
-                    className={`relative z-10 h-11 px-2.5 lg:px-3.5 rounded-xl text-xs lg:text-sm font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 active:scale-[0.98] ${
-                      item.isActive
-                        ? 'text-white font-semibold'
-                        : 'text-slate-400 hover:text-slate-100'
-                    }`}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                    {item.badge !== undefined && (
-                      <span className="ml-0.5 px-1.5 py-0.2 text-[10px] font-mono font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 tabular-nums">
-                        {item.badge}
-                      </span>
-                    )}
-                    {item.isActive && !desktopBubble.ready && (
-                      <span className="absolute bottom-1 left-2 right-2 h-[2px] bg-gradient-to-r from-amber-400 to-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.45)]" />
-                    )}
-                  </button>
-                ))}
-              </nav>
-            </div>
-
-            {/* Right Zone: Mobile (Search + Profile/Sign-In + More Tools) | Desktop (Full Controls) */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
-              {/* Search Trigger (44x44px minimum on mobile) */}
-              <button
-                onClick={onQuickSearchClick}
-                aria-label="Open search"
-                className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[38px] md:px-3 md:py-1.5 text-slate-200 hover:text-white cm-glass-control rounded-xl shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400"
-                title="Search movies, series, cast & directors (Ctrl+K)"
-              >
-                <Search className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="hidden xl:inline text-xs text-slate-300">Search...</span>
-                <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-black/45 rounded border border-white/10">
-                  ⌘K
-                </kbd>
-              </button>
-
-              {/* Desktop-Only Surprise Me Button */}
-              <button
-                onClick={onOpenSurprise}
-                aria-label="Surprise Me — Instant Recommendation"
-                title="Surprise Me — Instant Recommendation"
-                className="hidden md:flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-2 text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-[0.97] rounded-xl shadow-sm shadow-amber-500/20 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              >
-                <Dice5 className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
-                <span>Surprise Me</span>
-              </button>
-
-              {/* Desktop-Only In-App PWA Install Action */}
-              <div className="hidden md:block">
-                <PWAInstallButton compact />
-              </div>
-
-              {/* Account / Profile Session Control */}
-              {isAuthenticated ? (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => onTabChange('profile')}
-                    aria-label={userProfile?.displayName || userEmail || 'Profile'}
-                    className={`flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[38px] lg:px-2.5 rounded-xl text-xs font-medium transition-colors active:scale-[0.97] whitespace-nowrap shrink-0 ${
-                      currentTab === 'profile'
-                        ? 'bg-amber-500/15 border border-amber-400/50 text-white'
-                        : 'cm-glass-control text-white'
-                    }`}
-                    title={userProfile?.displayName || userEmail || 'Profile'}
-                  >
-                    {showAvatarImage ? (
-                      <img
-                        src={userProfile!.avatarUrl!}
-                        alt={userProfile?.displayName || 'Profile avatar'}
-                        onError={() => setAvatarLoadError(true)}
-                        className="w-6 h-6 md:w-5 md:h-5 rounded-full object-cover border border-amber-400/60 shrink-0"
-                      />
-                    ) : (
-                      <span className="w-6 h-6 md:w-5 md:h-5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
-                        {initials}
-                      </span>
-                    )}
-                    <span className="hidden lg:inline max-w-[100px] truncate">
-                      {userProfile?.displayName || userEmail?.split('@')[0] || 'Account'}
-                    </span>
-                  </button>
-
-                  {/* Desktop-Only Sign Out Button (moved to More Menu on mobile) */}
-                  <button
-                    onClick={onSignOut}
-                    aria-label="Sign out"
-                    title="Sign Out"
-                    className="hidden md:flex items-center justify-center min-h-[38px] min-w-[38px] text-slate-400 hover:text-red-400 hover:bg-white/5 active:scale-95 rounded-xl transition-colors shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400"
-                  >
-                    <LogOut className="w-4 h-4 shrink-0" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => onOpenAuthModal?.('signin')}
-                  className="flex items-center justify-center gap-1.5 px-3 min-h-[44px] md:min-h-[38px] text-xs font-semibold text-white cm-glass-control rounded-xl whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400"
-                >
-                  <LogIn className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>Sign In</span>
-                </button>
-              )}
-
-              {/* Mobile More / Tools Overflow Menu Button (44x44px touch target) */}
-              <div ref={mobileMenuRef} className="relative md:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen((prev) => !prev)}
-                  aria-label="More tools and options"
-                  aria-expanded={mobileMenuOpen}
-                  className={`flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl transition-colors active:scale-95 ${
-                    mobileMenuOpen || isSecondaryToolActive
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
-                      : 'cm-glass-control text-slate-200 hover:text-white'
-                  }`}
-                >
-                  {mobileMenuOpen ? (
-                    <X className="w-4 h-4 text-amber-400" />
-                  ) : (
-                    <MoreHorizontal className="w-5 h-5" />
-                  )}
-                </button>
-
-                {/* Mobile Overflow Menu Popover Sheet */}
-                <AnimatePresence>
-                  {mobileMenuOpen && (
-                    <motion.div
-                      variants={popoverMenuVariants}
-                      initial="hidden"
-                      animate="visible"
-                      exit="exit"
-                      className="absolute right-0 mt-2 w-64 rounded-2xl cm-glass-popover p-2 z-50 origin-top-right shadow-2xl space-y-1"
+                <div className="grid grid-cols-2 gap-1 mb-2">
+                  {EXTRA_GENRES.map((genre) => (
+                    <button
+                      key={genre}
+                      type="button"
+                      onClick={() => handleGenrePick(genre)}
+                      className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#374151] hover:bg-[#FEF2F2] hover:text-[#E11D2E] transition-colors whitespace-nowrap"
                     >
-                      <div className="px-3 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 border-b border-white/10">
-                        Quick Tools &amp; Actions
-                      </div>
-
-                      {/* 1. Surprise Me */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          onOpenSurprise();
-                        }}
-                        className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-left text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 active:scale-[0.98] transition-all"
-                      >
-                        <Dice5 className="w-4 h-4 stroke-[2.5] shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-bold leading-tight">Surprise Me</div>
-                          <div className="text-[10px] text-slate-900/80 font-medium">
-                            Instant curated recommendation
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* 2. Quality & File Size Estimator */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          onTabChange('estimator');
-                        }}
-                        className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-colors ${
-                          currentTab === 'estimator'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
-                            : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <HardDrive className="w-4 h-4 text-amber-400 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="leading-tight">Quality &amp; File Size Tool</div>
-                          <div className="text-[10px] text-slate-400 font-normal">
-                            Bitrate &amp; storage calculator
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* 3. PWA Install Button (Renders when installable or iOS) */}
-                      <div className="px-1 pt-0.5">
-                        <PWAInstallButton />
-                      </div>
-
-                      {/* 4. Verified Admin Dashboard (Only shown if verified admin) */}
-                      {isAuthenticated && isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            onTabChange('admin');
-                          }}
-                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-left text-xs font-semibold transition-colors ${
-                            currentTab === 'admin'
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
-                              : 'text-amber-300 hover:bg-amber-500/15'
-                          }`}
-                        >
-                          <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Admin Dashboard</span>
-                        </button>
-                      )}
-
-                      {/* 5. Sign Out (Only shown when signed in) */}
-                      {isAuthenticated && onSignOut && (
-                        <div className="pt-1 border-t border-white/10">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMobileMenuOpen(false);
-                              onSignOut();
-                            }}
-                            className="w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-left text-xs font-semibold text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition-colors"
-                          >
-                            <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
-                            <span>Sign Out</span>
-                          </button>
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                      {genre}
+                    </button>
+                  ))}
+                </div>
+                <div className="border-t border-[#E5E7EB] pt-1.5 flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onTabChange('home', 'all');
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#111827] hover:bg-[#F5F6F8] transition-colors"
+                  >
+                    All Home Titles
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onTabChange('discover');
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#4B5563] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors"
+                  >
+                    Open Full Explorer
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
+          </div>
+        </nav>
+
+        {/* Right: Notification Bell & Profile Avatar Pill */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {/* Notification Bell Popover */}
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setNotifOpen(!notifOpen)}
+              aria-label="Upcoming releases and sync alerts"
+              aria-expanded={notifOpen}
+              className="relative w-10 h-10 rounded-full bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-[#374151] hover:text-[#111827] flex items-center justify-center shadow-xs transition-colors"
+            >
+              <Bell className="w-[18px] h-[18px]" />
+              {hasAlertDot && (
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E11D2E] ring-2 ring-white" />
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-80 rounded-3xl bg-white border border-[#E5E7EB] shadow-2xl p-4 z-50">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-[#111827]">Alerts &amp; Sync</h3>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    className="p-1 rounded-full text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+                    aria-label="Close alerts"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {renderNotificationsBody()}
+              </div>
+            )}
           </div>
 
-          {/* Mobile Home Hub Switcher (3 Equal-Width Segmented Columns: All Titles | Movies | Series) */}
-          {currentTab === 'home' && (
-            <div className="md:hidden px-3 py-2 border-t border-white/[0.07] cm-glass-subbar rounded-b-[20px]">
-              <div
-                ref={mobileHubBubble.containerRef}
-                role="tablist"
-                aria-label="Content category filter"
-                className="relative grid grid-cols-3 gap-1 p-1 rounded-xl cm-glass-segmented overflow-hidden"
-              >
-                <LiquidTabBubble
-                  controller={mobileHubBubble}
-                  variant="amber"
-                  className="top-1 bottom-1 rounded-[9px]"
+          {/* Profile Avatar Pill Dropdown */}
+          <div ref={profileRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen((prev) => !prev)}
+              aria-expanded={profileMenuOpen}
+              className="flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-full bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] shadow-xs transition-colors max-w-[190px]"
+            >
+              {showAvatarImg ? (
+                <img
+                  src={userProfile!.avatarUrl!}
+                  alt={displayName}
+                  onError={() => setAvatarLoadError(true)}
+                  className="w-7 h-7 rounded-full object-cover border border-[#E5E7EB] shrink-0"
                 />
-                {(
-                  [
-                    { id: 'all', label: 'All Titles', icon: null },
-                    {
-                      id: 'movies',
-                      label: 'Movies',
-                      icon: <Film className="hidden min-[360px]:inline-block w-3.5 h-3.5 shrink-0" />,
-                    },
-                    {
-                      id: 'series',
-                      label: 'Series',
-                      icon: <Tv className="hidden min-[360px]:inline-block w-3.5 h-3.5 shrink-0" />,
-                    },
-                  ] as const
-                ).map((hub) => {
-                  const active = homeHubMode === hub.id;
-                  return (
-                    <button
-                      key={hub.id}
-                      ref={mobileHubBubble.registerTab(hub.id)}
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => onTabChange('home', hub.id)}
-                      className={`relative z-10 w-full min-h-[38px] px-2 py-1.5 rounded-[9px] flex items-center justify-center gap-1.5 text-xs font-semibold leading-none transition-colors whitespace-nowrap select-none focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 active:scale-[0.98] ${
-                        active
-                          ? mobileHubBubble.ready
-                            ? 'text-slate-950 font-bold'
-                            : 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      {hub.icon}
-                      <span>{hub.label}</span>
-                    </button>
-                  );
-                })}
+              ) : (
+                <span className="w-7 h-7 rounded-full bg-[#111827] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {avatarInitials || 'U'}
+                </span>
+              )}
+              <span className="text-[13px] font-semibold text-[#111827] truncate">
+                {displayName}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280] shrink-0" />
+            </button>
+
+            {profileMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E5E7EB] shadow-xl p-1.5 z-50">
+                <div className="px-3 py-2 border-b border-[#E5E7EB] mb-1">
+                  <div className="text-xs font-bold text-[#111827] truncate">{displayName}</div>
+                  {userEmail && (
+                    <div className="text-[11px] text-[#6B7280] truncate">{userEmail}</div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileMenuOpen(false);
+                    onTabChange('profile');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F5F6F8] hover:text-[#111827]"
+                >
+                  <User className="w-3.5 h-3.5 text-[#6B7280]" />
+                  <span>Profile &amp; Journal</span>
+                </button>
+
+                {onOpenChangePassword && isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onOpenChangePassword();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F5F6F8] hover:text-[#111827]"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-[#6B7280]" />
+                    <span>Change Password</span>
+                  </button>
+                )}
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onTabChange('admin');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F5F6F8] hover:text-[#111827]"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#E11D2E]" />
+                    <span>Admin Console</span>
+                  </button>
+                )}
+
+                <div className="my-1 border-t border-[#E5E7EB]" />
+
+                {isAuthenticated && onSignOut ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onSignOut();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2]"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onOpenAuthModal?.('signin');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#E11D2E] hover:bg-[#FEF2F2]"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Sign In</span>
+                  </button>
+                )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Mobile Floating Inset Bottom Navigation Bar (Home, Discover, Watchlist, Profile) */}
-      <nav
-        aria-label="Mobile Bottom Navigation"
-        className="md:hidden fixed inset-x-3 sm:inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] z-50 cm-glass-nav rounded-[20px] overflow-hidden shadow-2xl"
-      >
-        <div
-          ref={mobileBottomBubble.containerRef}
-          className="relative grid grid-cols-4 h-[60px] px-1.5 py-1.5"
-        >
-          <LiquidTabBubble
-            controller={mobileBottomBubble}
-            variant="nav"
-            className="top-1.5 bottom-1.5 rounded-[14px]"
-            showBottomCaustic
-          />
-          {mobileBottomItems.map((item) => (
+      {/* ===== MOBILE & TABLET COMPACT HEADER (< lg) ===== */}
+      <header className="lg:hidden sticky top-0 z-40 cm-glass-nav border-b border-[#E5E7EB] px-3 min-[380px]:px-4 py-2">
+        <div className="flex items-center justify-between gap-2 h-10">
+          <button
+            type="button"
+            onClick={() => onTabChange('home', 'all')}
+            className="font-['Outfit'] text-[18px] font-extrabold tracking-[0.05em] uppercase text-[#E11D2E] shrink-0 whitespace-nowrap"
+          >
+            CINEMAX
+          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
-              key={item.id}
-              ref={mobileBottomBubble.registerTab(item.id)}
-              onClick={item.onClick}
-              className={`relative z-10 min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-[14px] transition-colors focus:outline-none active:scale-[0.95] ${
-                item.isActive
-                  ? 'text-amber-400 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200 font-medium'
-              }`}
+              type="button"
+              onClick={onQuickSearchClick}
+              aria-label="Search"
+              className="w-10 h-10 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] flex items-center justify-center transition-colors"
             >
-              {item.isActive && !mobileBottomBubble.ready && (
-                <span className="absolute top-0 w-8 h-0.5 bg-amber-400 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
+              <Search className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNotifOpen(!notifOpen)}
+              aria-label="Alerts & Sync"
+              className="relative w-10 h-10 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] flex items-center justify-center transition-colors"
+            >
+              <Bell className="w-4 h-4" />
+              {hasAlertDot && (
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E11D2E] ring-2 ring-[#F3F4F6]" />
               )}
-              <div className="relative flex items-center justify-center">
-                {item.id === 'profile' && isAuthenticated && showAvatarImage ? (
-                  <img
-                    src={userProfile!.avatarUrl!}
-                    alt="Profile"
-                    onError={() => setAvatarLoadError(true)}
-                    className="w-4 h-4 rounded-full object-cover border border-amber-400/60"
-                  />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onTabChange('profile')}
+              aria-label="Profile"
+              className="w-9 h-9 rounded-full overflow-hidden border border-[#E5E7EB] bg-[#111827] text-white text-[11px] font-bold flex items-center justify-center shrink-0"
+            >
+              {showAvatarImg ? (
+                <img
+                  src={userProfile!.avatarUrl!}
+                  alt={displayName}
+                  onError={() => setAvatarLoadError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                avatarInitials || 'U'
+              )}
+            </button>
+
+            <div ref={mobileMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                aria-label="Open menu and tools"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-side-drawer"
+                className="w-10 h-10 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] flex items-center justify-center transition-colors"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Home Hub Segmented Row (All, Movies, TV Series) */}
+        {currentTab === 'home' && (
+          <div className="grid grid-cols-3 gap-1 p-1 mt-2 rounded-full bg-[#EAECEF] border border-[#E5E7EB]">
+            {(
+              [
+                { id: 'all', label: 'All Titles' },
+                { id: 'movies', label: 'Movies' },
+                { id: 'series', label: 'TV Series' },
+              ] as const
+            ).map((hub) => {
+              const active = homeHubMode === hub.id;
+              return (
+                <button
+                  key={hub.id}
+                  type="button"
+                  onClick={() => onTabChange('home', hub.id)}
+                  className={`min-h-[34px] rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[#E11D2E] text-white shadow-sm'
+                      : 'text-[#4B5563] hover:text-[#111827]'
+                  }`}
+                >
+                  {hub.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </header>
+
+      {/* Mobile & Tablet Slide-Over Side Menu Drawer (< lg) — Rendered outside sticky header stacking context */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex justify-end">
+            {/* Dimmed Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+              className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+            />
+
+            {/* Slide-Over Panel */}
+            <motion.aside
+              id="mobile-side-drawer"
+              ref={mobileDrawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu and tools"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="relative w-[min(86vw,300px)] h-full bg-white shadow-2xl border-l border-[#E5E7EB] flex flex-col pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between gap-3 mb-5 shrink-0">
+                <span className="font-['Outfit'] text-[19px] font-extrabold tracking-[0.06em] uppercase text-[#E11D2E]">
+                  CINEMAX
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="w-9 h-9 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] hover:text-[#111827] flex items-center justify-center transition-colors shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Tools Section */}
+              <div className="space-y-2">
+                <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight px-1">
+                  Tools
+                </h2>
+                <nav aria-label="Mobile utility tools" className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenSurprise();
+                    }}
+                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                  >
+                    <Dice5 className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                    <span className="truncate">Surprise Me</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onTabChange('estimator');
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left min-h-[44px] ${
+                      currentTab === 'estimator'
+                        ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
+                        : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <HardDrive
+                        className={`w-[18px] h-[18px] shrink-0 ${
+                          currentTab === 'estimator' ? 'text-[#E11D2E]' : 'text-[#4B5563]'
+                        }`}
+                      />
+                      <span className="truncate">Quality &amp; Size Estimator</span>
+                    </span>
+                    {currentTab === 'estimator' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E11D2E] shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {onOpenImportCompleted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenImportCompleted();
+                      }}
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                    >
+                      <UploadCloud className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                      <span className="truncate">Import Completed List</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    data-notifications-trigger="true"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setNotifOpen(true);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left min-h-[44px] ${
+                      notifOpen
+                        ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
+                        : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Bell
+                        className={`w-[18px] h-[18px] shrink-0 ${
+                          notifOpen ? 'text-[#E11D2E]' : 'text-[#4B5563]'
+                        }`}
+                      />
+                      <span className="truncate">Upcoming &amp; Sync Alerts</span>
+                    </span>
+                    {hasAlertDot && !notifOpen && (
+                      <span className="w-2 h-2 rounded-full bg-[#E11D2E] shrink-0" aria-label="New alerts" />
+                    )}
+                  </button>
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onTabChange('admin');
+                      }}
+                      className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left min-h-[44px] ${
+                        currentTab === 'admin'
+                          ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
+                          : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <ShieldCheck
+                          className={`w-[18px] h-[18px] shrink-0 ${
+                            currentTab === 'admin' ? 'text-[#E11D2E]' : 'text-[#4B5563]'
+                          }`}
+                        />
+                        <span className="truncate">Admin Console</span>
+                      </span>
+                      {currentTab === 'admin' && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#E11D2E] shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+
+                  <PWAInstallButton sidebar />
+                </nav>
+              </div>
+
+              {/* Divider */}
+              <div className="my-5 border-t border-[#E5E7EB]" />
+
+              {/* Account Section */}
+              <div className="space-y-2">
+                <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight px-1">
+                  Account
+                </h2>
+                <nav aria-label="Mobile account options" className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onTabChange('profile');
+                    }}
+                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                  >
+                    <Settings className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                    <span className="truncate">Settings</span>
+                  </button>
+
+                  {onOpenChangePassword && isAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenChangePassword();
+                      }}
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                    >
+                      <KeyRound className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                      <span className="truncate">Change Password</span>
+                    </button>
+                  )}
+
+                  {isAuthenticated && onSignOut ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onSignOut();
+                      }}
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-semibold text-[#DC2626] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                    >
+                      <LogOut className="w-[18px] h-[18px] shrink-0" />
+                      <span className="truncate">Sign Out</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenAuthModal?.('signin');
+                      }}
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-semibold text-[#E11D2E] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                    >
+                      <LogIn className="w-[18px] h-[18px] shrink-0" />
+                      <span className="truncate">Sign In</span>
+                    </button>
+                  )}
+                </nav>
+              </div>
+
+              {/* Divider */}
+              <div className="my-5 border-t border-[#E5E7EB]" />
+
+              {/* Continue Watching */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight">
+                    Continue watching
+                  </h2>
+                  {continueWatchingItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onTabChange('watchlist');
+                      }}
+                      className="text-[11px] font-medium text-[#6B7280] hover:text-[#E11D2E] transition-colors"
+                    >
+                      All
+                    </button>
+                  )}
+                </div>
+
+                {continueWatchingItems.length === 0 ? (
+                  <p className="text-[11.5px] leading-relaxed text-[#6B7280] px-1">
+                    Mark a film or show as <span className="font-medium text-[#374151]">Watching</span> to track your progress here.
+                  </p>
                 ) : (
-                  item.icon
-                )}
-                {item.id === 'watchlist' && watchlistCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
-                    {watchlistCount}
-                  </span>
+                  <div className="flex flex-col gap-2">
+                    {continueWatchingItems.slice(0, 4).map(({ media, progressLabel }) => {
+                      const thumb = formatMiniThumb(media.backdropUrl || media.posterUrl);
+                      return (
+                        <button
+                          key={media.id}
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            onSelectMedia?.(media);
+                          }}
+                          title={`Open ${media.title} details`}
+                          className="group w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] transition-colors text-left"
+                        >
+                          <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#EAECEF] border border-[#E5E7EB] shrink-0">
+                            {thumb ? (
+                              <img
+                                src={thumb}
+                                alt={media.title}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : null}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-semibold text-[#111827] truncate group-hover:text-[#E11D2E] transition-colors">
+                              {media.title}
+                            </div>
+                            <div className="text-[10.5px] font-medium text-[#6B7280] tabular-nums truncate">
+                              {progressLabel}
+                            </div>
+                          </div>
+                          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[#111827] group-hover:text-[#E11D2E] transition-colors shrink-0">
+                            <Play className="w-2.5 h-2.5 fill-current" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-              <span className="text-[11px] leading-none tracking-tight">{item.label}</span>
-            </button>
-          ))}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Notifications Sheet */}
+      {notifOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end p-3">
+          <div className="w-full rounded-3xl bg-white border border-[#E5E7EB] shadow-2xl p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-[#111827]">Alerts &amp; Sync</h3>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                className="p-1.5 rounded-full bg-[#F3F4F6] text-[#4B5563]"
+                aria-label="Close alerts"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {renderNotificationsBody()}
+          </div>
         </div>
+      )}
+
+      {/* ===== MOBILE & TABLET FLOATING BOTTOM NAVIGATION BAR (< lg) ===== */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="lg:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+0.65rem)] z-40 rounded-full cm-dark-dock px-2 py-1.5 grid grid-cols-4 gap-1"
+      >
+        {(
+          [
+            { id: 'home', label: 'Home', icon: Home, onClick: () => onTabChange('home', 'all') },
+            { id: 'discover', label: 'Explore', icon: Compass, onClick: () => onTabChange('discover') },
+            { id: 'watchlist', label: 'Favorites', icon: Heart, onClick: () => onTabChange('watchlist') },
+            { id: 'profile', label: 'Profile', icon: User, onClick: () => onTabChange('profile') },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = currentTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className={`min-h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                active
+                  ? 'bg-[#E11D2E] text-white shadow-sm'
+                  : 'text-neutral-300 hover:text-white'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[10px] font-medium leading-none">{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
     </>
   );

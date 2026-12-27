@@ -96,28 +96,18 @@ interface HomeRowDescriptor {
   exploreLabel?: string;
 }
 
-const HomeViewComponent: React.FC<HomeViewProps> = ({
-  initialItems,
-  allMedia = initialItems,
-  hubMode = 'all',
-  watchlist = [],
-  watchedEpisodes = [],
-  watchHistory = [],
-  userProfile,
-  isInWatchlist,
-  getWatchlistStatus,
-  onToggleWatchlist,
-  onUpdateStatus,
-  onRemoveFromWatchlist,
-  getWatchedEpisodesCount,
-  onSelectMedia,
-  onPlayTrailer,
-  onExploreCategory,
-  onExploreGenre,
-  onNavigateTab,
-  onRegisterMedia,
-}) => {
-  const [ottRows, setOttRows] = useState<OttRowsState>(() => ({
+// Module-level cache for instant O(1) tab return to Home without re-running 13 array initializers or refetching
+let cachedOttRows: OttRowsState | null = null;
+let hasHydratedHomeRows = false;
+const cachedVisibleRowCountByHub: Record<HomeHubMode, number> = {
+  all: ROW_BATCH_SIZE,
+  movies: ROW_BATCH_SIZE,
+  series: ROW_BATCH_SIZE,
+};
+
+const buildInitialOttRows = (initialItems: MediaItem[]): OttRowsState => {
+  if (cachedOttRows) return cachedOttRows;
+  const computed: OttRowsState = {
     trendingIndia: dedupeById(INDIAN_TRENDING_ITEMS),
     nowPlayingMovies: dedupeById(
       initialItems.filter((i) => i.type === 'movie' && i.year >= 2023)
@@ -159,7 +149,49 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         i.genres.some((g) => g.toLowerCase() === 'documentary')
       )
     ),
-  }));
+  };
+  cachedOttRows = computed;
+  return computed;
+};
+
+const ROW_ICON_PLAY_CIRCLE = <PlayCircle className="w-5 h-5" />;
+const ROW_ICON_SPARKLES = <Sparkles className="w-5 h-5" />;
+const ROW_ICON_FLAME = <Flame className="w-5 h-5" />;
+const ROW_ICON_TROPHY = <Trophy className="w-5 h-5" />;
+const ROW_ICON_TV = <Tv className="w-5 h-5" />;
+const ROW_ICON_FILM = <Film className="w-5 h-5" />;
+const ROW_ICON_GLOBE = <Globe className="w-5 h-5" />;
+const ROW_ICON_COMPASS = <Compass className="w-5 h-5" />;
+const ROW_ICON_CALENDAR = <Calendar className="w-5 h-5" />;
+
+const normalizeBackdropLandscape = (url?: string): string => {
+  if (!url) return '';
+  if (!url.includes('image.tmdb.org/t/p/')) return url;
+  return url.replace(/\/t\/p\/[^/]+\//, '/t/p/w780/');
+};
+
+const HomeViewComponent: React.FC<HomeViewProps> = ({
+  initialItems,
+  allMedia = initialItems,
+  hubMode = 'all',
+  watchlist = [],
+  watchedEpisodes = [],
+  watchHistory = [],
+  userProfile,
+  isInWatchlist,
+  getWatchlistStatus,
+  onToggleWatchlist,
+  onUpdateStatus,
+  onRemoveFromWatchlist,
+  getWatchedEpisodesCount,
+  onSelectMedia,
+  onPlayTrailer,
+  onExploreCategory,
+  onExploreGenre,
+  onNavigateTab,
+  onRegisterMedia,
+}) => {
+  const [ottRows, setOttRows] = useState<OttRowsState>(() => buildInitialOttRows(initialItems));
 
   const {
     trendingIndia,
@@ -181,25 +213,38 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
   const [activeFranchise, setActiveFranchise] = useState<FranchiseCollection | null>(null);
   const [refreshSeed, setRefreshSeed] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [visibleRowCount, setVisibleRowCount] = useState<number>(ROW_BATCH_SIZE);
+  const [visibleRowCount, setVisibleRowCount] = useState<number>(
+    () => cachedVisibleRowCountByHub[hubMode] || ROW_BATCH_SIZE
+  );
   const rowBatchSentinelRef = useRef<HTMLDivElement | null>(null);
+  const prevHubModeRef = useRef<HomeHubMode>(hubMode);
 
-  // Reset visible row batch to initial 4 rows when switching between All / Movies / Series
   useEffect(() => {
-    setVisibleRowCount(ROW_BATCH_SIZE);
+    if (prevHubModeRef.current !== hubMode) {
+      prevHubModeRef.current = hubMode;
+      const nextCount = cachedVisibleRowCountByHub[hubMode] || ROW_BATCH_SIZE;
+      setVisibleRowCount(nextCount);
+    }
   }, [hubMode]);
 
   useEffect(() => {
+    cachedVisibleRowCountByHub[hubMode] = visibleRowCount;
+  }, [hubMode, visibleRowCount]);
+
+  useEffect(() => {
+    const forceRefresh = refreshSeed > 0;
+    if (!forceRefresh && hasHydratedHomeRows) {
+      return;
+    }
+
     let active = true;
     let deferredTimer: ReturnType<typeof setTimeout> | null = null;
-    const forceRefresh = refreshSeed > 0;
     if (forceRefresh) {
       setIsRefreshing(true);
     }
 
     async function loadPriorityRows() {
       try {
-        // Phase 1: Load priority above-the-fold rows first so initial interaction is fast
         const [indiaRes, topMovRes, topTvRes, nowPlayRes] = await Promise.all([
           fetchCatalogue({ category: 'trending_india', page: 1, refresh: forceRefresh }),
           fetchCatalogue({ category: 'top_10_movies', page: 1, refresh: forceRefresh }),
@@ -221,26 +266,29 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
             onRegisterMedia(priorityFetched);
           }
 
-          setOttRows((prev) => ({
-            ...prev,
-            trendingIndia:
-              indiaRes.items.length > 0 ? dedupeById(indiaRes.items) : prev.trendingIndia,
-            top10Movies:
-              topMovRes.items.length > 0
-                ? dedupeById(topMovRes.items).slice(0, 10)
-                : prev.top10Movies,
-            top10Series:
-              topTvRes.items.length > 0
-                ? dedupeById(topTvRes.items).slice(0, 10)
-                : prev.top10Series,
-            nowPlayingMovies:
-              nowPlayRes.items.length > 0
-                ? dedupeById(nowPlayRes.items)
-                : prev.nowPlayingMovies,
-          }));
+          setOttRows((prev) => {
+            const nextState: OttRowsState = {
+              ...prev,
+              trendingIndia:
+                indiaRes.items.length > 0 ? dedupeById(indiaRes.items) : prev.trendingIndia,
+              top10Movies:
+                topMovRes.items.length > 0
+                  ? dedupeById(topMovRes.items).slice(0, 10)
+                  : prev.top10Movies,
+              top10Series:
+                topTvRes.items.length > 0
+                  ? dedupeById(topTvRes.items).slice(0, 10)
+                  : prev.top10Series,
+              nowPlayingMovies:
+                nowPlayRes.items.length > 0
+                  ? dedupeById(nowPlayRes.items)
+                  : prev.nowPlayingMovies,
+            };
+            cachedOttRows = nextState;
+            return nextState;
+          });
         });
 
-        // Phase 2: Defer below-the-fold rows and commit inside startTransition so active touch scrolling never stalls
         deferredTimer = setTimeout(async () => {
           if (!active) return;
           try {
@@ -285,33 +333,38 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                 onRegisterMedia(secondaryFetched);
               }
 
-              setOttRows((prev) => ({
-                ...prev,
-                popularMovies:
-                  popMovRes.items.length > 0 ? dedupeById(popMovRes.items) : prev.popularMovies,
-                popularSeries:
-                  popTvRes.items.length > 0 ? dedupeById(popTvRes.items) : prev.popularSeries,
-                topRatedMovies:
-                  ratedMovRes.items.length > 0
-                    ? dedupeById(ratedMovRes.items)
-                    : prev.topRatedMovies,
-                topRatedSeries:
-                  ratedTvRes.items.length > 0
-                    ? dedupeById(ratedTvRes.items)
-                    : prev.topRatedSeries,
-                upcomingItems:
-                  upMovRes.items.length > 0 ? dedupeById(upMovRes.items) : prev.upcomingItems,
-                hindiMovies:
-                  hindiRes.items.length > 0 ? dedupeById(hindiRes.items) : prev.hindiMovies,
-                southIndianCinema:
-                  southRes.items.length > 0
-                    ? dedupeById(southRes.items)
-                    : prev.southIndianCinema,
-                animeItems:
-                  animeRes.items.length > 0 ? dedupeById(animeRes.items) : prev.animeItems,
-                documentaryItems:
-                  docRes.items.length > 0 ? dedupeById(docRes.items) : prev.documentaryItems,
-              }));
+              setOttRows((prev) => {
+                const nextState: OttRowsState = {
+                  ...prev,
+                  popularMovies:
+                    popMovRes.items.length > 0 ? dedupeById(popMovRes.items) : prev.popularMovies,
+                  popularSeries:
+                    popTvRes.items.length > 0 ? dedupeById(popTvRes.items) : prev.popularSeries,
+                  topRatedMovies:
+                    ratedMovRes.items.length > 0
+                      ? dedupeById(ratedMovRes.items)
+                      : prev.topRatedMovies,
+                  topRatedSeries:
+                    ratedTvRes.items.length > 0
+                      ? dedupeById(ratedTvRes.items)
+                      : prev.topRatedSeries,
+                  upcomingItems:
+                    upMovRes.items.length > 0 ? dedupeById(upMovRes.items) : prev.upcomingItems,
+                  hindiMovies:
+                    hindiRes.items.length > 0 ? dedupeById(hindiRes.items) : prev.hindiMovies,
+                  southIndianCinema:
+                    southRes.items.length > 0
+                      ? dedupeById(southRes.items)
+                      : prev.southIndianCinema,
+                  animeItems:
+                    animeRes.items.length > 0 ? dedupeById(animeRes.items) : prev.animeItems,
+                  documentaryItems:
+                    docRes.items.length > 0 ? dedupeById(docRes.items) : prev.documentaryItems,
+                };
+                cachedOttRows = nextState;
+                hasHydratedHomeRows = true;
+                return nextState;
+              });
             });
           } catch {
             // Keep seeded initial state if secondary network request fails
@@ -335,7 +388,6 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     };
   }, [onRegisterMedia, refreshSeed]);
 
-  // Filter helper for hubMode ('all' | 'movies' | 'series')
   const filterByHub = useMemo(() => {
     return (list: MediaItem[]) => {
       if (hubMode === 'movies') return list.filter((i) => i.type === 'movie');
@@ -344,7 +396,14 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     };
   }, [hubMode]);
 
-  // 1. Featured Hero Items
+  const allMediaById = useMemo(() => {
+    const map = new Map<string, MediaItem>();
+    for (const m of allMedia) {
+      map.set(m.id, m);
+    }
+    return map;
+  }, [allMedia]);
+
   const featuredHeroItems = useMemo(() => {
     const baseFeatured = initialItems.filter((item) => item.featured);
     const filtered = filterByHub(baseFeatured);
@@ -360,13 +419,11 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     [featuredHeroItems, onToggleWatchlist]
   );
 
-  // 2. Continue Watching (ONLY when genuine progress exists: status === 'watching' or watchedEpisodes > 0 & not completed)
   const continueWatchingItems = useMemo(() => {
-    const mediaMap = new Map<string, MediaItem>();
-    for (const m of allMedia) mediaMap.set(m.id, m);
+    const snapshotFallbackMap = new Map<string, MediaItem>();
     for (const w of watchlist) {
-      if (w.mediaSnapshot && !mediaMap.has(w.mediaId)) {
-        mediaMap.set(w.mediaId, w.mediaSnapshot);
+      if (w.mediaSnapshot && !allMediaById.has(w.mediaId)) {
+        snapshotFallbackMap.set(w.mediaId, w.mediaSnapshot);
       }
     }
 
@@ -385,14 +442,13 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
 
     const result: MediaItem[] = [];
     for (const id of activeIds) {
-      const found = mediaMap.get(id);
+      const found = allMediaById.get(id) || snapshotFallbackMap.get(id);
       if (found) result.push(found);
     }
 
     return filterByHub(result);
-  }, [allMedia, watchlist, watchedEpisodes, getWatchlistStatus, filterByHub]);
+  }, [allMediaById, watchlist, watchedEpisodes, getWatchlistStatus, filterByHub]);
 
-  // 3. Recommended For You (Personalized based on favoriteGenres, watchlist, or high-rated history; clearly labeled)
   const recommendationData = useMemo(() => {
     const completedOrWatchlistIds = new Set<string>([
       ...watchlist.filter((w) => w.status === 'completed').map((w) => w.mediaId),
@@ -406,7 +462,6 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       }
     }
 
-    const mediaMap = new Map(allMedia.map((m) => [m.id, m]));
     for (const w of watchlist) {
       if (
         w.isFavourite ||
@@ -414,7 +469,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         w.status === 'watching' ||
         w.status === 'completed'
       ) {
-        const item = w.mediaSnapshot || mediaMap.get(w.mediaId);
+        const item = w.mediaSnapshot || allMediaById.get(w.mediaId);
         if (item) {
           for (const g of item.genres) {
             affinityGenres.set(g, (affinityGenres.get(g) || 0) + 2);
@@ -459,9 +514,15 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         : 'Critically acclaimed selections curated for your session',
       badgeText: isPersonalized ? 'Personalized' : 'Editorial Picks',
     };
-  }, [allMedia, watchlist, watchHistory, userProfile, filterByHub]);
+  }, [allMedia, allMediaById, watchlist, watchHistory, userProfile, filterByHub]);
 
-  // Cross-row deduplication helper so the same exact cards don't dominate every standard row
+  // 3-column You Might Like landscape showcase directly under the Hero (matching reference screenshot)
+  const youMightLikeCards = useMemo(() => {
+    const heroIds = new Set(featuredHeroItems.slice(0, 1).map((i) => i.id));
+    const preferred = recommendationData.items.filter((i) => !heroIds.has(i.id));
+    return (preferred.length >= 3 ? preferred : recommendationData.items).slice(0, 3);
+  }, [recommendationData.items, featuredHeroItems]);
+
   const deduplicatedStandardRows = useMemo(() => {
     const usedKeys = new Set<string>(
       featuredHeroItems.slice(0, 2).map((i) => getCanonicalMediaKey(i))
@@ -504,7 +565,6 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     filterByHub,
   ]);
 
-  // Browse by Genre items
   const genreRowItems = useMemo(() => {
     const pool = filterByHub(allMedia);
     if (!selectedBrowseGenre || selectedBrowseGenre === 'All') {
@@ -517,7 +577,50 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       .slice(0, 14);
   }, [allMedia, selectedBrowseGenre, filterByHub]);
 
-  // Build ordered list of active catalogue rows for progressive 4-row IntersectionObserver batching
+  const exploreWatchlist = useCallback(() => onNavigateTab('watchlist'), [onNavigateTab]);
+  const exploreDiscover = useCallback(() => onNavigateTab('discover'), [onNavigateTab]);
+  const exploreTrendingIndia = useCallback(
+    () => onExploreCategory('trending_india'),
+    [onExploreCategory]
+  );
+  const explorePopularMovies = useCallback(
+    () => onExploreCategory('popular_movies'),
+    [onExploreCategory]
+  );
+  const explorePopularTv = useCallback(
+    () => onExploreCategory('popular_tv'),
+    [onExploreCategory]
+  );
+  const exploreNowPlayingMovies = useCallback(
+    () => onExploreCategory('now_playing_movies'),
+    [onExploreCategory]
+  );
+  const exploreTopRatedMovies = useCallback(
+    () => onExploreCategory('top_rated_movies'),
+    [onExploreCategory]
+  );
+  const exploreTopRatedTv = useCallback(
+    () => onExploreCategory('top_rated_tv'),
+    [onExploreCategory]
+  );
+  const exploreHindiMovies = useCallback(
+    () => onExploreCategory('hindi_movies'),
+    [onExploreCategory]
+  );
+  const exploreSouthIndian = useCallback(
+    () => onExploreCategory('south_indian_cinema'),
+    [onExploreCategory]
+  );
+  const exploreAnime = useCallback(() => onExploreCategory('anime'), [onExploreCategory]);
+  const exploreDocumentaries = useCallback(
+    () => onExploreCategory('documentaries'),
+    [onExploreCategory]
+  );
+  const exploreUpcomingMovies = useCallback(
+    () => onExploreCategory('upcoming_movies'),
+    [onExploreCategory]
+  );
+
   const allCatalogueRows = useMemo<HomeRowDescriptor[]>(() => {
     const rows: HomeRowDescriptor[] = [];
 
@@ -527,9 +630,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         title: 'Continue Watching',
         subtitle: 'Pick up right where you left off in your active shows & films',
         badgeText: `${continueWatchingItems.length} Active`,
-        icon: <PlayCircle className="w-5 h-5" />,
+        icon: ROW_ICON_PLAY_CIRCLE,
         items: continueWatchingItems,
-        onExploreAll: () => onNavigateTab('watchlist'),
+        onExploreAll: exploreWatchlist,
         exploreLabel: 'Open Watchlist',
       });
     }
@@ -539,20 +642,20 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       title: 'Recommended For You',
       subtitle: recommendationData.subtitle,
       badgeText: recommendationData.badgeText,
-      icon: <Sparkles className="w-5 h-5" />,
+      icon: ROW_ICON_SPARKLES,
       items: recommendationData.items,
-      onExploreAll: () => onNavigateTab('discover'),
+      onExploreAll: exploreDiscover,
       exploreLabel: 'Explore More',
     });
 
     rows.push({
       key: 'trending-india',
       title: 'Trending in India',
-      subtitle: 'Most streamed blockbusters and acclaimed originals across India',
+      subtitle: 'Most talked-about blockbusters and acclaimed originals across India',
       badgeText: 'India Top Picks',
-      icon: <Flame className="w-5 h-5" />,
+      icon: ROW_ICON_FLAME,
       items: deduplicatedStandardRows.india,
-      onExploreAll: () => onExploreCategory('trending_india'),
+      onExploreAll: exploreTrendingIndia,
       exploreLabel: 'All India Trending',
     });
 
@@ -560,12 +663,12 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       rows.push({
         key: 'top10-movies',
         title: 'Top 10 Movies Today',
-        subtitle: 'Daily ranked theatrical & streaming motion pictures',
+        subtitle: 'Daily ranked theatrical & digital motion pictures',
         badgeText: 'Top 10',
-        icon: <Trophy className="w-5 h-5" />,
+        icon: ROW_ICON_TROPHY,
         items: top10Movies,
         isTop10: true,
-        onExploreAll: () => onExploreCategory('popular_movies'),
+        onExploreAll: explorePopularMovies,
         exploreLabel: 'Browse Movies',
       });
     }
@@ -574,12 +677,12 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       rows.push({
         key: 'top10-series',
         title: 'Top 10 Series Today',
-        subtitle: 'Most watched television dramas, thrillers, and limited series',
+        subtitle: 'Most followed television dramas, thrillers, and limited series',
         badgeText: 'Top 10',
-        icon: <Tv className="w-5 h-5" />,
+        icon: ROW_ICON_TV,
         items: top10Series,
         isTop10: true,
-        onExploreAll: () => onExploreCategory('popular_tv'),
+        onExploreAll: explorePopularTv,
         exploreLabel: 'Browse Series',
       });
     }
@@ -590,9 +693,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         title: 'Now Playing & Recent Premieres',
         subtitle: 'Fresh theatrical releases and current box-office standouts',
         badgeText: 'Fresh',
-        icon: <Film className="w-5 h-5" />,
+        icon: ROW_ICON_FILM,
         items: deduplicatedStandardRows.nowPlaying,
-        onExploreAll: () => onExploreCategory('now_playing_movies'),
+        onExploreAll: exploreNowPlayingMovies,
         exploreLabel: 'All Now Playing',
       });
     }
@@ -601,10 +704,10 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       rows.push({
         key: 'popular-movies',
         title: 'Popular Movies',
-        subtitle: 'High-momentum feature films audiences are streaming right now',
-        icon: <Film className="w-5 h-5" />,
+        subtitle: 'High-momentum feature films audiences are tracking right now',
+        icon: ROW_ICON_FILM,
         items: deduplicatedStandardRows.popMovies,
-        onExploreAll: () => onExploreCategory('popular_movies'),
+        onExploreAll: explorePopularMovies,
         exploreLabel: 'See All Movies',
       });
     }
@@ -614,9 +717,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         key: 'popular-series',
         title: 'Popular Series',
         subtitle: 'Binge-worthy multi-season television and prestige originals',
-        icon: <Tv className="w-5 h-5" />,
+        icon: ROW_ICON_TV,
         items: deduplicatedStandardRows.popSeries,
-        onExploreAll: () => onExploreCategory('popular_tv'),
+        onExploreAll: explorePopularTv,
         exploreLabel: 'See All Series',
       });
     }
@@ -626,9 +729,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         key: 'top-rated-movies',
         title: 'Top Rated Movies',
         subtitle: 'All-time highest rated cinema masterpieces by consensus score',
-        icon: <Trophy className="w-5 h-5" />,
+        icon: ROW_ICON_TROPHY,
         items: deduplicatedStandardRows.topMovies,
-        onExploreAll: () => onExploreCategory('top_rated_movies'),
+        onExploreAll: exploreTopRatedMovies,
         exploreLabel: 'All Top Rated Movies',
       });
     }
@@ -638,9 +741,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         key: 'top-rated-series',
         title: 'Top Rated Series',
         subtitle: 'Critically revered television series with 8.0+ consensus ratings',
-        icon: <Trophy className="w-5 h-5" />,
+        icon: ROW_ICON_TROPHY,
         items: deduplicatedStandardRows.topSeries,
-        onExploreAll: () => onExploreCategory('top_rated_tv'),
+        onExploreAll: exploreTopRatedTv,
         exploreLabel: 'All Top Rated Series',
       });
     }
@@ -651,9 +754,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         title: 'Hindi Cinema & Originals',
         subtitle: 'Blockbuster Bollywood features and critically acclaimed Hindi series',
         badgeText: 'Hindi',
-        icon: <Globe className="w-5 h-5" />,
+        icon: ROW_ICON_GLOBE,
         items: deduplicatedStandardRows.hindi,
-        onExploreAll: () => onExploreCategory('hindi_movies'),
+        onExploreAll: exploreHindiMovies,
         exploreLabel: 'Explore Hindi Catalogue',
       });
     }
@@ -664,9 +767,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         title: 'South Indian Blockbusters',
         subtitle: 'Essential Telugu, Tamil, Malayalam, and Kannada cinema',
         badgeText: 'Regional',
-        icon: <Flame className="w-5 h-5" />,
+        icon: ROW_ICON_FLAME,
         items: deduplicatedStandardRows.southIndian,
-        onExploreAll: () => onExploreCategory('south_indian_cinema'),
+        onExploreAll: exploreSouthIndian,
         exploreLabel: 'Explore South Indian',
       });
     }
@@ -677,9 +780,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         title: 'Anime & Global Animation',
         subtitle: 'Iconic Japanese anime series, Studio Ghibli classics, and animated epics',
         badgeText: 'Anime',
-        icon: <Sparkles className="w-5 h-5" />,
+        icon: ROW_ICON_SPARKLES,
         items: deduplicatedStandardRows.anime,
-        onExploreAll: () => onExploreCategory('anime'),
+        onExploreAll: exploreAnime,
         exploreLabel: 'All Anime & Animation',
       });
     }
@@ -690,9 +793,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         title: 'Acclaimed Documentaries & Docuseries',
         subtitle: 'Landmark natural history, sports chronicles, and non-fiction storytelling',
         badgeText: 'Non-Fiction',
-        icon: <Compass className="w-5 h-5" />,
+        icon: ROW_ICON_COMPASS,
         items: deduplicatedStandardRows.documentaries,
-        onExploreAll: () => onExploreCategory('documentaries'),
+        onExploreAll: exploreDocumentaries,
         exploreLabel: 'All Documentaries',
       });
     }
@@ -701,9 +804,9 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       key: 'upcoming',
       title: 'New & Upcoming Releases',
       subtitle: 'Recent theatrical premieres and anticipated arrivals',
-      icon: <Calendar className="w-5 h-5" />,
+      icon: ROW_ICON_CALENDAR,
       items: deduplicatedStandardRows.upcoming,
-      onExploreAll: () => onExploreCategory('upcoming_movies'),
+      onExploreAll: exploreUpcomingMovies,
       exploreLabel: 'Browse Upcoming',
     });
 
@@ -715,14 +818,24 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     hubMode,
     top10Movies,
     top10Series,
-    onNavigateTab,
-    onExploreCategory,
+    exploreWatchlist,
+    exploreDiscover,
+    exploreTrendingIndia,
+    explorePopularMovies,
+    explorePopularTv,
+    exploreNowPlayingMovies,
+    exploreTopRatedMovies,
+    exploreTopRatedTv,
+    exploreHindiMovies,
+    exploreSouthIndian,
+    exploreAnime,
+    exploreDocumentaries,
+    exploreUpcomingMovies,
   ]);
 
   const totalRowCount = allCatalogueRows.length;
   const hasMoreRows = visibleRowCount < totalRowCount;
 
-  // Progressive IntersectionObserver batching (mounts 4 rows at a time ahead of scroll)
   useEffect(() => {
     if (!hasMoreRows) return;
     const sentinel = rowBatchSentinelRef.current;
@@ -753,7 +866,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
   );
 
   return (
-    <div className="space-y-7 sm:space-y-12 pb-8 sm:pb-12">
+    <div className="space-y-7 sm:space-y-10 pb-6 sm:pb-10">
       {/* 1. Featured Cinematic Hero */}
       <HeroSpotlight
         featuredItems={featuredHeroItems}
@@ -764,21 +877,105 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         onPlayTrailer={onPlayTrailer}
       />
 
+      {/* 2. You Might Like — 3-Column Landscape Spotlight Row (Matching Reference Screenshot) */}
+      {youMightLikeCards.length > 0 && (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-['Plus_Jakarta_Sans'] text-lg sm:text-[20px] font-bold text-[#111827] tracking-tight">
+              You Might Like
+            </h2>
+            <button
+              type="button"
+              onClick={exploreDiscover}
+              className="text-xs sm:text-[13px] font-medium text-[#6B7280] hover:text-[#E11D2E] transition-colors whitespace-nowrap"
+            >
+              See all
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {youMightLikeCards.map((item) => {
+              const artUrl = normalizeBackdropLandscape(item.backdropUrl || item.posterUrl);
+              const metaLine = [
+                item.year > 0 ? String(item.year) : 'TBA',
+                item.genres[0],
+                item.type === 'tv' && item.seasons
+                  ? `${item.seasons} ${item.seasons === 1 ? 'Season' : 'Seasons'}`
+                  : item.runtime || undefined,
+              ]
+                .filter(Boolean)
+                .join(' ');
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => onSelectMedia(item)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectMedia(item);
+                    }
+                  }}
+                  className="group relative aspect-[16/10] w-full overflow-hidden rounded-[20px] bg-[#16191F] shadow-[0_12px_26px_-16px_rgba(17,24,39,0.42)] cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D2E]"
+                >
+                  {artUrl && (
+                    <img
+                      src={artUrl}
+                      alt={`${item.title} backdrop`}
+                      loading="eager"
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/90 via-[#0D0F12]/30 to-transparent pointer-events-none" />
+
+                  <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-['Plus_Jakarta_Sans'] text-base sm:text-[17px] font-bold text-white leading-tight truncate">
+                        {item.title}
+                      </h3>
+                      <p className="text-[11.5px] text-white/75 mt-1 truncate">
+                        {metaLine}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPlayTrailer(item);
+                      }}
+                      aria-label={`Watch trailer for ${item.title}`}
+                      title={`Watch trailer for ${item.title}`}
+                      className="w-10 h-10 rounded-full bg-[#E11D2E] hover:bg-[#C81827] text-white shadow-lg flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                    >
+                      <Play className="w-4 h-4 fill-white ml-0.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Subtle Catalogue Freshness Bar */}
-      <div className="flex items-center justify-between gap-2 px-1 pb-3 border-b border-white/[0.06] text-[11px] sm:text-xs text-slate-400">
+      <div className="flex items-center justify-between gap-2 px-1 pb-3 border-b border-[#E5E7EB] text-[11px] sm:text-xs text-[#6B7280]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
           <span className="truncate">
-            Live OTT Feed · {allMedia.length}+ Curated &amp; TMDB Titles
+            Live TMDB Catalogue · {allMedia.length}+ Curated &amp; Synced Titles
           </span>
         </div>
         <button
           type="button"
           onClick={() => setRefreshSeed((s) => s + 1)}
           disabled={isRefreshing}
-          className="cm-glass-control inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-medium transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full bg-white border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB] font-medium shadow-xs transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-[#E11D2E] ${isRefreshing ? 'animate-spin' : ''}`} />
           <span className="hidden min-[380px]:inline">
             {isRefreshing ? 'Refreshing…' : 'Refresh'}
           </span>
@@ -809,23 +1006,22 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         />
       ))}
 
-      {/* Sentinel for mounting the next batch of 4 rows ahead of viewport */}
       {hasMoreRows && (
         <div ref={rowBatchSentinelRef} aria-hidden="true" className="h-4 w-full" />
       )}
 
-      {/* 11. Browse by Genre */}
-      <section className="space-y-3.5 sm:space-y-4 pt-1 sm:pt-2">
+      {/* Browse by Genre */}
+      <section className="space-y-3.5 sm:space-y-4 pt-1">
         <div className="flex items-start sm:items-end justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Compass className="w-5 h-5 text-amber-400 shrink-0" />
-              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-white tracking-tight">
+              <Compass className="w-5 h-5 text-[#E11D2E] shrink-0" />
+              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] tracking-tight">
                 Browse by Genre
               </h2>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 line-clamp-1 sm:line-clamp-none">
-              Filter instant genre spotlights or open the full multi-filter Discover workspace
+            <p className="text-[11px] sm:text-xs text-[#6B7280] mt-0.5 line-clamp-1 sm:line-clamp-none">
+              Filter instant genre spotlights or open the full multi-filter Explore workspace
             </p>
           </div>
 
@@ -838,15 +1034,14 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                 onNavigateTab('discover');
               }
             }}
-            className="min-h-[32px] text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-0.5 shrink-0 whitespace-nowrap active:scale-[0.97]"
+            className="min-h-[32px] text-xs font-semibold text-[#E11D2E] hover:text-[#C81827] flex items-center gap-0.5 shrink-0 whitespace-nowrap active:scale-[0.97]"
           >
             <span>Open {selectedBrowseGenre}</span>
-            <span className="hidden sm:inline">in Discover</span>
+            <span className="hidden sm:inline">in Explore</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Genre Selector Bar */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {GENRES.filter((g) => g !== 'All').map((genre) => {
             const active = selectedBrowseGenre === genre;
@@ -855,10 +1050,10 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                 key={genre}
                 type="button"
                 onClick={() => setSelectedBrowseGenre(genre)}
-                className={`min-h-[38px] sm:min-h-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors active:scale-[0.97] whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] sm:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] whitespace-nowrap shrink-0 border ${
                   active
-                    ? 'bg-amber-500 text-slate-950 shadow-sm shadow-amber-500/20'
-                    : 'cm-glass-control text-slate-300 hover:text-white'
+                    ? 'bg-[#E11D2E] border-[#E11D2E] text-white shadow-sm'
+                    : 'bg-white border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB]'
                 }`}
               >
                 {genre}
@@ -881,23 +1076,23 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         />
       </section>
 
-      {/* 12. Franchise Collections / Watch Order */}
-      <section className="space-y-3.5 sm:space-y-4 pt-1 sm:pt-2">
+      {/* Franchise Collections / Watch Order */}
+      <section className="space-y-3.5 sm:space-y-4 pt-1">
         <div className="flex items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <Layers className="w-5 h-5 text-amber-400 shrink-0" />
-              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-white tracking-tight">
+              <Layers className="w-5 h-5 text-[#E11D2E] shrink-0" />
+              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] tracking-tight">
                 Franchise Collections &amp; Watch Orders
               </h2>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+            <p className="text-[11px] sm:text-xs text-[#6B7280] mt-0.5">
               Curated chronological and release-order guides with saga completion tracking
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {FRANCHISE_COLLECTIONS.map((franchise) => {
             const totalCount = franchise.items.length;
             const completedCount = franchise.items.filter(
@@ -916,23 +1111,22 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                     setActiveFranchise(franchise);
                   }
                 }}
-                className="group cm-poster-card relative overflow-hidden rounded-2xl border border-white/10 bg-[#121721] hover:border-amber-400/50 cm-card-glow cursor-pointer flex flex-col justify-between p-4 sm:p-5 min-h-[188px] sm:min-h-[210px] shadow-lg"
+                className="group relative overflow-hidden rounded-[20px] bg-[#16191F] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between p-4 sm:p-5 min-h-[188px] sm:min-h-[206px] shadow-[0_12px_26px_-18px_rgba(17,24,39,0.45)]"
               >
-                {/* Subtle Backdrop Image */}
                 <img
                   src={franchise.backdropUrl}
                   alt={franchise.title}
                   loading="lazy"
-                  className="absolute inset-0 w-full h-full object-cover opacity-25 md:group-hover:opacity-35 transition-opacity duration-200"
+                  className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-50 transition-opacity duration-200"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A0D12] via-[#0A0D12]/80 to-[#0A0D12]/40" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/95 via-[#0D0F12]/72 to-[#0D0F12]/38" />
 
                 <div className="relative z-10 flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-white border border-white/20">
                     {totalCount} Installments
                   </span>
                   {completedCount > 0 && (
-                    <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
+                    <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-400/30">
                       <Check className="w-3 h-3" />
                       {completedCount}/{totalCount} Watched
                     </span>
@@ -940,28 +1134,30 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                 </div>
 
                 <div className="relative z-10 my-2.5 sm:my-3">
-                  <h3 className="font-['Plus_Jakarta_Sans'] text-base sm:text-lg font-bold text-white group-hover:text-amber-400 transition-colors">
+                  <h3 className="font-['Plus_Jakarta_Sans'] text-base sm:text-lg font-bold text-white group-hover:text-white transition-colors">
                     {franchise.title}
                   </h3>
-                  <p className="text-xs text-slate-300 mt-1 line-clamp-2">
+                  <p className="text-xs text-white/75 mt-1 line-clamp-2">
                     {franchise.description}
                   </p>
                 </div>
 
-                <div className="relative z-10 pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                <div className="relative z-10 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center -space-x-2 overflow-hidden min-w-0">
                     {franchise.items.slice(0, 3).map((it, idx) => (
                       <span
                         key={it.id}
-                        className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-black/70 border border-white/15 text-[10px] font-mono text-slate-300 truncate max-w-[88px] sm:max-w-[95px]"
+                        className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-black/65 border border-white/15 text-[10px] font-mono text-white/85 truncate max-w-[88px] sm:max-w-[95px]"
                       >
                         #{idx + 1} {it.title.split(':')[0]}
                       </span>
                     ))}
                   </div>
 
-                  <span className="flex items-center gap-1 text-amber-400 font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
-                    <Play className="w-3 h-3 fill-amber-400" />
+                  <span className="inline-flex items-center gap-1.5 text-white font-semibold shrink-0 group-hover:translate-x-0.5 transition-transform">
+                    <span className="w-6 h-6 rounded-full bg-[#E11D2E] flex items-center justify-center">
+                      <Play className="w-2.5 h-2.5 fill-white ml-0.5" />
+                    </span>
                     <span>Watch Order</span>
                   </span>
                 </div>
@@ -971,7 +1167,6 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Franchise Watch-Order Modal */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {activeFranchise && (

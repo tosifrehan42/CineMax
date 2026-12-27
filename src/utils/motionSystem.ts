@@ -188,6 +188,23 @@ export const popoverMenuVariants: Variants = {
   },
 };
 
+export const mobileModalOpacityVariants: Variants = {
+  hidden: { opacity: 0 },
+  initial: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { duration: 0.12, ease: CINEMATIC_EASE },
+  },
+  animate: {
+    opacity: 1,
+    transition: { duration: 0.12, ease: CINEMATIC_EASE },
+  },
+  exit: {
+    opacity: 0,
+    transition: { duration: 0.08, ease: CINEMATIC_EXIT_EASE },
+  },
+};
+
 export const reducedMotionVariants: Variants = {
   hidden: { opacity: 1, y: 0, scale: 1 },
   initial: { opacity: 1, y: 0, scale: 1 },
@@ -201,14 +218,16 @@ export const reducedMotionVariants: Variants = {
  * Attaches at most ONE matchMedia listener per query across the entire browser session,
  * preventing per-component listener overhead.
  */
-interface MotionCapabilitySnapshot {
+export interface MotionCapabilitySnapshot {
   prefersReducedMotion: boolean;
+  isMobileViewport: boolean;
   canHoverDesktop: boolean;
   canHover: boolean;
 }
 
 const SERVER_SNAPSHOT: MotionCapabilitySnapshot = {
   prefersReducedMotion: false,
+  isMobileViewport: false,
   canHoverDesktop: false,
   canHover: false,
 };
@@ -224,14 +243,16 @@ function computeSnapshot(): MotionCapabilitySnapshot {
   const prefersReducedMotion = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
   ).matches;
+  const isMobileViewport = window.matchMedia('(max-width: 767px)').matches;
   const canHoverDesktop = window.matchMedia(
     '(hover: hover) and (pointer: fine)'
   ).matches;
-  const canHover = !prefersReducedMotion && canHoverDesktop;
+  const canHover = !prefersReducedMotion && !isMobileViewport && canHoverDesktop;
 
   if (
     storeInitialized &&
     currentSnapshot.prefersReducedMotion === prefersReducedMotion &&
+    currentSnapshot.isMobileViewport === isMobileViewport &&
     currentSnapshot.canHoverDesktop === canHoverDesktop &&
     currentSnapshot.canHover === canHover
   ) {
@@ -240,6 +261,7 @@ function computeSnapshot(): MotionCapabilitySnapshot {
 
   currentSnapshot = {
     prefersReducedMotion,
+    isMobileViewport,
     canHoverDesktop,
     canHover,
   };
@@ -254,6 +276,7 @@ function initCapabilityStore(): void {
   currentSnapshot = computeSnapshot();
 
   const reducedMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const mobileMql = window.matchMedia('(max-width: 767px)');
   const hoverMql = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   const handleChange = () => {
@@ -265,6 +288,7 @@ function initCapabilityStore(): void {
   };
 
   reducedMql.addEventListener('change', handleChange);
+  mobileMql.addEventListener('change', handleChange);
   hoverMql.addEventListener('change', handleChange);
 }
 

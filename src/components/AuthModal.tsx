@@ -7,8 +7,8 @@ import {
   signUpWithEmail,
   SUPABASE_SCHEMA_SQL,
 } from '../services/supabaseClient';
-import { LiquidTabBubble, useLiquidTabBubble } from './LiquidTabBubble';
 import {
+  mobileModalOpacityVariants,
   modalBackdropVariants,
   modalPanelVariants,
   reducedMotionVariants,
@@ -53,10 +53,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot_password'>(
     initialMode
   );
-  const modeBubble = useLiquidTabBubble<'signin' | 'signup'>(
-    isOpen && (mode === 'signin' || mode === 'signup') ? mode : null,
-    [isOpen, mode]
-  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -66,7 +62,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [showSqlHelper, setShowSqlHelper] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   useEffect(() => {
     if (isOpen) {
@@ -180,7 +176,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <motion.div
-      variants={prefersReducedMotion ? reducedMotionVariants : modalBackdropVariants}
+      variants={
+        prefersReducedMotion
+          ? reducedMotionVariants
+          : isMobileViewport
+          ? mobileModalOpacityVariants
+          : modalBackdropVariants
+      }
       initial="hidden"
       animate="visible"
       exit="exit"
@@ -189,27 +191,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       <div className="fixed inset-0" onClick={onClose} />
 
       <motion.div
-        variants={prefersReducedMotion ? reducedMotionVariants : modalPanelVariants}
+        variants={
+          prefersReducedMotion
+            ? reducedMotionVariants
+            : isMobileViewport
+            ? mobileModalOpacityVariants
+            : modalPanelVariants
+        }
         initial="hidden"
         animate="visible"
         exit="exit"
         className="relative z-10 w-full max-w-md cm-glass-panel rounded-2xl overflow-hidden my-auto"
       >
         {/* Top Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-white/[0.07] cm-glass-subbar flex items-center justify-between">
+        <div className="px-6 pt-6 pb-4 border-b border-[#E5E7EB] cm-glass-subbar flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-black shadow-md shadow-amber-500/20">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#E11D2E] to-[#F43F5E] flex items-center justify-center text-black shadow-md shadow-[#E11D2E]/20">
               <Film className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div>
-              <h2 className="font-['Outfit'] text-lg font-bold text-white tracking-tight">
+              <h2 className="font-['Outfit'] text-lg font-bold text-[#111827] tracking-tight">
                 {mode === 'signin'
                   ? 'Sign In to CineMax'
                   : mode === 'signup'
                   ? 'Create Cinephile Account'
                   : 'Reset Your Password'}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#6B7280]">
                 {mode === 'forgot_password'
                   ? 'Receive a secure password recovery link via email'
                   : 'Cloud-synced watchlist, favourites & viewing journal'}
@@ -220,7 +228,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="p-2 rounded-lg text-slate-400 hover:text-white cm-glass-control"
+            className="p-2 rounded-lg text-[#6B7280] hover:text-[#111827] cm-glass-control"
           >
             <X className="w-4 h-4" />
           </button>
@@ -229,47 +237,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Mode Switcher Tabs */}
         {mode !== 'forgot_password' ? (
           <div className="px-6 pt-4">
-            <div
-              ref={modeBubble.containerRef}
-              className="relative grid grid-cols-2 gap-1 p-1 cm-glass-segmented rounded-xl overflow-hidden"
-            >
-              <LiquidTabBubble
-                controller={modeBubble}
-                variant="amber"
-                className="top-1 bottom-1 rounded-lg"
-              />
+            <div className="relative grid grid-cols-2 gap-1 p-1 cm-glass-segmented rounded-xl overflow-hidden">
               <button
-                ref={modeBubble.registerTab('signin')}
                 type="button"
                 onClick={() => {
                   setMode('signin');
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className={`relative z-10 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                className={`relative z-10 py-2 text-xs rounded-lg border transition-colors ${
                   mode === 'signin'
-                    ? modeBubble.ready
-                      ? 'text-slate-950 font-bold'
-                      : 'bg-amber-500 text-slate-950 font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-semibold'
                 }`}
               >
                 Sign In
               </button>
               <button
-                ref={modeBubble.registerTab('signup')}
                 type="button"
                 onClick={() => {
                   setMode('signup');
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className={`relative z-10 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                className={`relative z-10 py-2 text-xs rounded-lg border transition-colors ${
                   mode === 'signup'
-                    ? modeBubble.ready
-                      ? 'text-slate-950 font-bold'
-                      : 'bg-amber-500 text-slate-950 font-bold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-semibold'
                 }`}
               >
                 Create Account
@@ -285,7 +279,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors py-1"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E11D2E] hover:text-[#C81827] transition-colors py-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Sign In</span>
@@ -295,14 +289,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Configuration Notice if Supabase Env Vars Are Missing */}
         {!supabaseConfigured && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 space-y-2">
+          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-[#E11D2E]/8 border border-[#E11D2E]/30 text-xs text-[#C81827] space-y-2">
             <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-[#E11D2E] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-semibold text-amber-300">
+                <p className="font-semibold text-[#C81827]">
                   {securityWarning ? 'Security Warning' : 'Supabase Connection Not Configured'}
                 </p>
-                <p className="text-amber-200/80 leading-relaxed">
+                <p className="text-[#C81827]/80 leading-relaxed">
                   {securityWarning ||
                     'To enable live cloud authentication and PostgreSQL persistence, add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in AI Studio Secrets.'}
                 </p>
@@ -314,44 +308,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4" noValidate>
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {mode === 'signup' && (
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-300">
+              <label className="block text-xs font-medium text-[#374151]">
                 Display Name
               </label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <UserIcon className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Alex Rivera"
                   maxLength={80}
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm cm-glass-input rounded-xl text-white placeholder:text-slate-500 focus:outline-none"
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm cm-glass-input rounded-xl text-[#111827] placeholder:text-[#6B7280] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-300">
+            <label className="block text-xs font-medium text-[#374151]">
               Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
@@ -359,18 +353,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full pl-10 pr-3.5 py-2.5 text-sm cm-glass-input rounded-xl text-white placeholder:text-slate-500 focus:outline-none"
+                className="w-full pl-10 pr-3.5 py-2.5 text-sm cm-glass-input rounded-xl text-[#111827] placeholder:text-[#6B7280] focus:outline-none"
               />
             </div>
           </div>
 
           {mode !== 'forgot_password' && (
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-300">
+              <label className="block text-xs font-medium text-[#374151]">
                 Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#6B7280] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -379,13 +373,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-11 py-2.5 text-sm cm-glass-input rounded-xl text-white placeholder:text-slate-500 focus:outline-none"
+                  className="w-full pl-10 pr-11 py-2.5 text-sm cm-glass-input rounded-xl text-[#111827] placeholder:text-[#6B7280] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg transition-colors"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center text-[#6B7280] hover:text-[#111827] rounded-lg transition-colors"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -404,14 +398,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       setErrorMsg(null);
                       setSuccessMsg(null);
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -mr-1 rounded-lg text-xs sm:text-[13px] font-semibold text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 underline-offset-4 hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -mr-1 rounded-lg text-xs sm:text-[13px] font-semibold text-[#E11D2E] hover:text-[#C81827] hover:bg-[#E11D2E]/8 underline-offset-4 hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D2E]/60 whitespace-nowrap"
                   >
                     <KeyRound className="w-3.5 h-3.5 shrink-0" />
                     <span>Forgot Password?</span>
                   </button>
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-500 pt-0.5">
+                <p className="text-[11px] text-[#6B7280] pt-0.5">
                   Minimum 6 characters · Managed securely by Supabase Auth.
                 </p>
               )}
@@ -421,7 +415,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:opacity-50 text-slate-950 font-bold text-sm shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] disabled:opacity-50 text-white font-bold text-sm shadow-md shadow-[#E11D2E]/20 transition-all flex items-center justify-center gap-2"
           >
             {loading ? (
               <>
@@ -454,10 +448,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className="text-xs text-slate-400 hover:text-amber-300 transition-colors py-1"
+                className="text-xs text-[#6B7280] hover:text-[#C81827] transition-colors py-1"
               >
                 Remembered your password?{' '}
-                <span className="font-semibold text-amber-400">
+                <span className="font-semibold text-[#E11D2E]">
                   Return to Sign In
                 </span>
               </button>
@@ -466,16 +460,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </form>
 
         {/* Footer with SQL Schema & RLS Helper */}
-        <div className="px-6 py-4 bg-black/40 border-t border-white/5 space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="px-6 py-4 bg-[#F3F4F6] border-t border-[#E5E7EB] space-y-3">
+          <div className="flex items-center justify-between text-xs text-[#6B7280]">
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
               <span>Protected by PostgreSQL Row Level Security</span>
             </span>
             <button
               type="button"
               onClick={() => setShowSqlHelper((prev) => !prev)}
-              className="text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1"
+              className="text-[#E11D2E] hover:text-[#C81827] font-medium flex items-center gap-1"
             >
               <Database className="w-3 h-3" />
               <span>{showSqlHelper ? 'Hide SQL' : 'SQL Schema'}</span>
@@ -484,16 +478,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {showSqlHelper && (
             <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
                 <span>Run in Supabase SQL Editor (also saved at supabase/schema.sql):</span>
                 <button
                   type="button"
                   onClick={handleCopySql}
-                  className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-white font-medium flex items-center gap-1"
+                  className="px-2 py-1 rounded bg-[#ECEEF2] hover:bg-[#E5E7EB] text-[#111827] font-medium flex items-center gap-1"
                 >
                   {copiedSql ? (
                     <>
-                      <Check className="w-3 h-3 text-emerald-400" />
+                      <Check className="w-3 h-3 text-emerald-700" />
                       <span>Copied</span>
                     </>
                   ) : (
@@ -504,7 +498,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   )}
                 </button>
               </div>
-              <pre className="max-h-36 overflow-y-auto p-2.5 rounded-lg bg-black/80 border border-white/10 text-[10px] font-mono text-slate-300 whitespace-pre">
+              <pre className="max-h-36 overflow-y-auto p-2.5 rounded-lg bg-black/80 border border-[#E5E7EB] text-[10px] font-mono text-[#374151] whitespace-pre">
                 {SUPABASE_SCHEMA_SQL}
               </pre>
             </div>

@@ -4,6 +4,7 @@ import { MediaItem } from '../types';
 import { MOODS } from '../data/mediaData';
 import { MediaPoster } from './MediaPoster';
 import {
+  mobileModalOpacityVariants,
   modalBackdropVariants,
   modalPanelVariants,
   reducedMotionVariants,
@@ -30,7 +31,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
   const [pickedItem, setPickedItem] = useState<MediaItem | null>(() => {
     return items[Math.floor(Math.random() * items.length)] || null;
   });
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -75,23 +76,29 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
       <div className="fixed inset-0" onClick={onClose} />
 
       <motion.div
-        variants={prefersReducedMotion ? reducedMotionVariants : modalPanelVariants}
+        variants={
+          prefersReducedMotion
+            ? reducedMotionVariants
+            : isMobileViewport
+            ? mobileModalOpacityVariants
+            : modalPanelVariants
+        }
         initial="hidden"
         animate="visible"
         exit="exit"
         className="relative z-10 w-full max-w-xl cm-glass-panel rounded-2xl overflow-hidden p-6 sm:p-8"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30">
+            <div className="p-2 rounded-lg bg-[#E11D2E]/15 text-[#E11D2E] border border-[#E11D2E]/30">
               <Dice5 className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-['Outfit'] text-lg font-bold text-white">
+              <h3 className="font-['Outfit'] text-lg font-bold text-[#111827]">
                 ReelRoulette
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#6B7280]">
                 Let fate curate your next cinematic journey
               </p>
             </div>
@@ -99,7 +106,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg cm-glass-control active:scale-90 transition-transform"
+            className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg cm-glass-control active:scale-90 transition-transform"
           >
             <X className="w-5 h-5" />
           </button>
@@ -107,7 +114,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
 
         {/* Mood filter pill selector (Interactive filter button group) */}
         <div className="mt-5">
-          <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold block mb-2">
+          <span className="text-xs uppercase tracking-wider text-[#6B7280] font-semibold block mb-2">
             Target Vibe / Mood
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -119,8 +126,8 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
                 transition={SPRING_TACTILE}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   selectedMood === m.id
-                    ? 'bg-amber-500 text-black font-semibold shadow-sm'
-                    : 'cm-glass-control text-slate-300 hover:text-white'
+                    ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
+                    : 'cm-glass-control text-[#374151] hover:text-[#111827]'
                 }`}
               >
                 {m.label}
@@ -136,26 +143,26 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
               isRolling ? 'opacity-50 scale-95' : 'opacity-100 scale-100'
             }`}
           >
-            <div className="w-24 shrink-0 rounded-lg overflow-hidden border border-white/10">
+            <div className="w-24 shrink-0 rounded-lg overflow-hidden border border-[#E5E7EB]">
               <MediaPoster media={pickedItem} aspect="poster" />
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#6B7280] mb-1">
                 <span>{pickedItem.year}</span>
                 <span aria-hidden="true">·</span>
                 <span>{pickedItem.type === 'movie' ? 'Film' : `${pickedItem.seasons} Seasons`}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-400 font-mono font-medium flex items-center gap-0.5">
-                  <Star className="w-3 h-3 fill-amber-400" />
+                <span className="text-[#E11D2E] font-mono font-medium flex items-center gap-0.5">
+                  <Star className="w-3 h-3 fill-[#E11D2E]" />
                   {pickedItem.rating.toFixed(1)}
                 </span>
               </div>
 
-              <h4 className="font-['Outfit'] text-lg font-bold text-white truncate">
+              <h4 className="font-['Outfit'] text-lg font-bold text-[#111827] truncate">
                 {pickedItem.title}
               </h4>
-              <p className="text-xs text-slate-300 line-clamp-2 mt-1">
+              <p className="text-xs text-[#374151] line-clamp-2 mt-1">
                 {pickedItem.synopsis}
               </p>
 
@@ -182,7 +189,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
             disabled={isRolling}
             whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
             transition={SPRING_TACTILE}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition-colors disabled:opacity-50"
+            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-sm shadow-lg shadow-[#E11D2E]/20 transition-colors disabled:opacity-50"
           >
             <Dice5 className={`w-4 h-4 stroke-[2.5] ${isRolling ? 'animate-spin' : ''}`} />
             <span>{isRolling ? 'Selecting...' : 'Spin Again'}</span>

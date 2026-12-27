@@ -7,8 +7,8 @@ import {
   WatchlistEntry,
 } from '../types';
 import { MediaPoster } from './MediaPoster';
-import { LiquidTabBubble, useLiquidTabBubble } from './LiquidTabBubble';
 import {
+  mobileModalOpacityVariants,
   modalBackdropVariants,
   modalPanelVariants,
   reducedMotionVariants,
@@ -97,7 +97,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [pastedText, setPastedText] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   const [isExtracting, setIsExtracting] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<{
@@ -137,11 +137,6 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const inputModeBubble = useLiquidTabBubble<InputTabMode>(
-    isOpen && step === 'input' ? inputMode : null,
-    [isOpen, step, inputMode]
-  );
-
   // Counts for Review step
   const counts = useMemo(() => {
     let matched = 0;
@@ -172,19 +167,6 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
       selectedCount,
     };
   }, [resolvedRows]);
-
-  const reviewFilterBubble = useLiquidTabBubble<ReviewFilterTab>(
-    isOpen && step === 'review' ? reviewFilter : null,
-    [
-      isOpen,
-      step,
-      reviewFilter,
-      counts.total,
-      counts.matched,
-      counts.ambiguous,
-      counts.unmatched,
-    ]
-  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -500,36 +482,48 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
   return (
     <motion.div
-      variants={prefersReducedMotion ? reducedMotionVariants : modalBackdropVariants}
+      variants={
+        prefersReducedMotion
+          ? reducedMotionVariants
+          : isMobileViewport
+          ? mobileModalOpacityVariants
+          : modalBackdropVariants
+      }
       initial="initial"
       animate="animate"
       exit="exit"
-      className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-6 pt-[max(env(safe-area-inset-top,12px),12px)] pb-[max(env(safe-area-inset-bottom,12px),12px)] sm:py-6 bg-black/80 backdrop-blur-md overflow-hidden box-border"
+      className="fixed inset-0 z-50 flex items-center justify-center px-3 sm:px-6 pt-[max(env(safe-area-inset-top,12px),12px)] pb-[max(env(safe-area-inset-bottom,12px),12px)] sm:py-6 cm-glass-backdrop overflow-hidden box-border"
       role="dialog"
       aria-modal="true"
       aria-labelledby="import-completed-modal-title"
     >
       <motion.div
-        variants={prefersReducedMotion ? reducedMotionVariants : modalPanelVariants}
+        variants={
+          prefersReducedMotion
+            ? reducedMotionVariants
+            : isMobileViewport
+            ? mobileModalOpacityVariants
+            : modalPanelVariants
+        }
         initial="initial"
         animate="animate"
         exit="exit"
-        className="relative box-border w-full max-w-[calc(100vw-24px)] sm:max-w-4xl my-auto rounded-[20px] sm:rounded-[24px] cm-glass-nav border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh]"
+        className="relative box-border w-full max-w-[calc(100vw-24px)] sm:max-w-4xl my-auto rounded-[20px] sm:rounded-[24px] cm-glass-nav border border-[#D1D5DB] shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-24px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[90vh]"
       >
         {/* Modal Top Header */}
-        <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-b border-white/10 flex items-start sm:items-center justify-between gap-2.5 sm:gap-4 shrink-0 box-border">
+        <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-b border-[#E5E7EB] flex items-start sm:items-center justify-between gap-2.5 sm:gap-4 shrink-0 box-border">
           <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 sm:mt-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E11D2E]/11 border border-[#E11D2E]/30 flex items-center justify-center text-[#E11D2E] shrink-0 mt-0.5 sm:mt-0">
               <Upload className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
               <h2
                 id="import-completed-modal-title"
-                className="font-['Outfit'] text-base sm:text-xl font-bold text-white tracking-tight leading-snug break-words sm:truncate"
+                className="font-['Outfit'] text-base sm:text-xl font-bold text-[#111827] tracking-tight leading-snug break-words sm:truncate"
               >
                 Import Completed Movies &amp; TV Series
               </h2>
-              <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed break-words sm:truncate mt-0.5">
+              <p className="text-[11px] sm:text-xs text-[#6B7280] leading-relaxed break-words sm:truncate mt-0.5">
                 {step === 'input' &&
                   'Step 1 of 3 · Upload a screenshot, TXT, CSV, JSON, or paste your watched list'}
                 {step === 'review' &&
@@ -545,7 +539,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
             onClick={onClose}
             disabled={isExtracting || isImporting}
             aria-label="Close import modal"
-            className="cm-glass-control w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-white transition-colors shrink-0 disabled:opacity-40"
+            className="cm-glass-control w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-[#6B7280] hover:text-[#111827] transition-colors shrink-0 disabled:opacity-40"
           >
             <X className="w-4 h-4" />
           </button>
@@ -555,15 +549,15 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 sm:p-7 space-y-5 sm:space-y-6 box-border">
           {/* Authentication Gate if Signed Out */}
           {!isAuthenticated ? (
-            <div className="p-4 sm:p-6 rounded-2xl cm-glass-surface border border-amber-500/30 text-center space-y-4 box-border">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 mx-auto">
+            <div className="p-4 sm:p-6 rounded-2xl cm-glass-surface border border-[#E11D2E]/30 text-center space-y-4 box-border">
+              <div className="w-12 h-12 rounded-2xl bg-[#E11D2E]/11 border border-[#E11D2E]/30 flex items-center justify-center text-[#E11D2E] mx-auto">
                 <LogIn className="w-6 h-6" />
               </div>
               <div className="space-y-1.5 max-w-md mx-auto">
-                <h3 className="font-['Outfit'] text-base sm:text-lg font-bold text-white">
+                <h3 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827]">
                   Sign In Required for Account Import
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
                   Importing completed movies and TV series saves directly to your cloud-synced Watchlist and Viewing Journal. Please sign in to continue.
                 </p>
               </div>
@@ -574,7 +568,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                     onClose();
                     onOpenAuthModal?.('signin');
                   }}
-                  className="px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20"
+                  className="px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#E11D2E]/20"
                 >
                   <LogIn className="w-4 h-4 shrink-0" />
                   <span>Sign In to My Account</span>
@@ -582,7 +576,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 hover:text-white"
+                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-[#374151] hover:text-[#111827]"
                 >
                   Cancel
                 </button>
@@ -595,28 +589,17 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
             <div className="space-y-4 sm:space-y-5 min-w-0">
               {/* Input Mode Switcher */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-                <div
-                  ref={inputModeBubble.containerRef}
-                  className="relative cm-glass-segmented grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl w-full sm:w-auto max-w-full box-border"
-                >
-                  <LiquidTabBubble
-                    controller={inputModeBubble}
-                    variant="amber"
-                    className="top-1 bottom-1 rounded-lg"
-                  />
+                <div className="relative cm-glass-segmented grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl w-full sm:w-auto max-w-full box-border">
                   <button
                     type="button"
-                    ref={inputModeBubble.registerTab('file')}
                     onClick={() => {
                       setInputMode('file');
                       setInputError(null);
                     }}
-                    className={`relative z-10 min-w-0 px-2 sm:px-4 py-2 min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight ${
+                    className={`relative z-10 min-w-0 px-2 sm:px-4 py-2 min-h-[38px] rounded-lg border text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-colors text-center leading-tight ${
                       inputMode === 'file'
-                        ? inputModeBubble.ready
-                          ? 'text-slate-950 font-bold'
-                          : 'bg-amber-500 text-slate-950 font-bold'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                        : 'border-transparent text-[#374151] hover:text-[#111827] font-semibold'
                     }`}
                   >
                     <Upload className="w-3.5 h-3.5 shrink-0" />
@@ -624,17 +607,14 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    ref={inputModeBubble.registerTab('paste')}
                     onClick={() => {
                       setInputMode('paste');
                       setInputError(null);
                     }}
-                    className={`relative z-10 min-w-0 px-2 sm:px-4 py-2 min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors text-center leading-tight ${
+                    className={`relative z-10 min-w-0 px-2 sm:px-4 py-2 min-h-[38px] rounded-lg border text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-colors text-center leading-tight ${
                       inputMode === 'paste'
-                        ? inputModeBubble.ready
-                          ? 'text-slate-950 font-bold'
-                          : 'bg-amber-500 text-slate-950 font-bold'
-                        : 'text-slate-300 hover:text-white'
+                        ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                        : 'border-transparent text-[#374151] hover:text-[#111827] font-semibold'
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5 shrink-0" />
@@ -642,7 +622,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                   </button>
                 </div>
 
-                <div className="text-[11px] sm:text-xs text-slate-400 break-words">
+                <div className="text-[11px] sm:text-xs text-[#6B7280] break-words">
                   Supports PNG, JPG, WEBP, TXT, CSV &amp; JSON
                 </div>
               </div>
@@ -664,12 +644,12 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                     }}
                     onDrop={handleDropFile}
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-4 sm:p-8 rounded-2xl cm-glass-surface border border-dashed border-white/20 hover:border-amber-400/50 transition-colors cursor-pointer text-center space-y-3 min-w-0 box-border"
+                    className="p-4 sm:p-8 rounded-2xl cm-glass-surface border border-dashed border-[#D1D5DB] hover:border-[#E11D2E]/50 transition-colors cursor-pointer text-center space-y-3 min-w-0 box-border"
                   >
                     {selectedFile ? (
                       <div className="space-y-3 min-w-0">
                         {imagePreviewUrl ? (
-                          <div className="max-h-44 sm:max-h-48 max-w-full mx-auto rounded-xl overflow-hidden border border-white/15 inline-block bg-black/40">
+                          <div className="max-h-44 sm:max-h-48 max-w-full mx-auto rounded-xl overflow-hidden border border-[#D1D5DB] inline-block bg-[#F3F4F6]">
                             <img
                               src={imagePreviewUrl}
                               alt="Selected screenshot preview"
@@ -677,29 +657,29 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                             />
                           </div>
                         ) : (
-                          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 mx-auto">
+                          <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#E11D2E]/11 border border-[#E11D2E]/30 flex items-center justify-center text-[#E11D2E] mx-auto">
                             <FileText className="w-5 h-5 sm:w-6 sm:h-6" />
                           </div>
                         )}
                         <div className="space-y-1 min-w-0">
-                          <p className="text-xs sm:text-sm font-semibold text-white break-all sm:break-words">
+                          <p className="text-xs sm:text-sm font-semibold text-[#111827] break-all sm:break-words">
                             {selectedFile.name}
                           </p>
-                          <p className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums break-words">
+                          <p className="text-[11px] sm:text-xs text-[#6B7280] font-mono tabular-nums break-words">
                             {(selectedFile.size / 1024).toFixed(1)} KB · Tap to choose a different file
                           </p>
                         </div>
                       </div>
                     ) : (
                       <>
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-amber-400 mx-auto">
+                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-center text-[#E11D2E] mx-auto">
                           <ImageIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
                         <div className="space-y-1 min-w-0">
-                          <p className="text-xs sm:text-sm font-semibold text-white break-words">
+                          <p className="text-xs sm:text-sm font-semibold text-[#111827] break-words">
                             Tap to choose a file or drag and drop here
                           </p>
-                          <p className="text-[11px] sm:text-xs text-slate-400 max-w-lg mx-auto leading-relaxed break-words">
+                          <p className="text-[11px] sm:text-xs text-[#6B7280] max-w-lg mx-auto leading-relaxed break-words">
                             Upload a screenshot of a numbered list (PNG, JPG, WEBP up to 8 MB) or a structured TXT, CSV, or JSON file (up to 2 MB).
                           </p>
                         </div>
@@ -709,31 +689,31 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
                   {/* Format Guidelines */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs min-w-0">
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1 min-w-0">
-                      <div className="font-semibold text-white flex items-center gap-1.5">
-                        <ImageIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                      <div className="font-semibold text-[#111827] flex items-center gap-1.5">
+                        <ImageIcon className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
                         <span>List Screenshots</span>
                       </div>
-                      <p className="text-slate-400 leading-relaxed break-words">
+                      <p className="text-[#6B7280] leading-relaxed break-words">
                         PNG, JPG, or WEBP screenshots of phone notes, checklists, or numbered movie/series lists.
                       </p>
                     </div>
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1 min-w-0">
-                      <div className="font-semibold text-white flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                      <div className="font-semibold text-[#111827] flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-sky-700 shrink-0" />
                         <span>TXT &amp; CSV Lists</span>
                       </div>
-                      <p className="text-slate-400 leading-relaxed break-words">
-                        One title per line or CSV columns (<code className="text-slate-300 break-words">title, type, year, watched_at, rating</code>).
+                      <p className="text-[#6B7280] leading-relaxed break-words">
+                        One title per line or CSV columns (<code className="text-[#374151] break-words">title, type, year, watched_at, rating</code>).
                       </p>
                     </div>
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1 min-w-0">
-                      <div className="font-semibold text-white flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                      <div className="font-semibold text-[#111827] flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                         <span>JSON Exports</span>
                       </div>
-                      <p className="text-slate-400 leading-relaxed break-words">
-                        Arrays of title strings or objects with <code className="text-slate-300 break-words">title</code>, <code className="text-slate-300 break-words">type</code>, <code className="text-slate-300 break-words">year</code>, and optional <code className="text-slate-300 break-words">watchedAt</code>.
+                      <p className="text-[#6B7280] leading-relaxed break-words">
+                        Arrays of title strings or objects with <code className="text-[#374151] break-words">title</code>, <code className="text-[#374151] break-words">type</code>, <code className="text-[#374151] break-words">year</code>, and optional <code className="text-[#374151] break-words">watchedAt</code>.
                       </p>
                     </div>
                   </div>
@@ -743,7 +723,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 min-w-0">
                     <label
                       htmlFor="import-paste-textarea"
-                      className="text-xs font-semibold text-slate-300 break-words min-w-0"
+                      className="text-xs font-semibold text-[#374151] break-words min-w-0"
                     >
                       Paste Completed Movies &amp; TV Series (one title per line)
                     </label>
@@ -753,7 +733,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                         setPastedText(SAMPLE_PASTE_TEXT);
                         setInputError(null);
                       }}
-                      className="text-xs text-amber-400 hover:text-amber-300 font-medium shrink-0"
+                      className="text-xs text-[#E11D2E] hover:text-[#C81827] font-medium shrink-0"
                     >
                       Insert Sample List
                     </button>
@@ -767,10 +747,10 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                       if (inputError) setInputError(null);
                     }}
                     placeholder={`1. Oppenheimer (2023) - Movie\n2. Severance (2022) - TV Series\n3. Dune: Part Two (2024)\n4. Dark (2017) [TV]`}
-                    className="w-full max-w-full min-w-0 box-border rounded-2xl bg-black/40 border border-white/15 focus:border-amber-400/60 focus:outline-none p-3.5 sm:p-4 text-xs sm:text-sm text-white placeholder-slate-500 font-mono leading-relaxed"
+                    className="w-full max-w-full min-w-0 box-border rounded-2xl bg-[#F3F4F6] border border-[#D1D5DB] focus:border-[#E11D2E]/60 focus:outline-none p-3.5 sm:p-4 text-xs sm:text-sm text-[#111827] placeholder-[#9CA3AF] font-mono leading-relaxed"
                   />
-                  <p className="text-[11px] text-slate-400 leading-relaxed break-words">
-                    Tip: You can include optional years like <code className="text-slate-300">(2023)</code>, type hints like <code className="text-slate-300">[Movie]</code> or <code className="text-slate-300">[TV]</code>, explicit episodes like <code className="text-slate-300">S01E01-E06</code>, or dates like <code className="text-slate-300">2025-03-15</code>.
+                  <p className="text-[11px] text-[#6B7280] leading-relaxed break-words">
+                    Tip: You can include optional years like <code className="text-[#374151]">(2023)</code>, type hints like <code className="text-[#374151]">[Movie]</code> or <code className="text-[#374151]">[TV]</code>, explicit episodes like <code className="text-[#374151]">S01E01-E06</code>, or dates like <code className="text-[#374151]">2025-03-15</code>.
                   </p>
                 </div>
               )}
@@ -778,9 +758,9 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
               {/* Error Alert */}
               {inputError && (
                 <div className="p-3.5 sm:p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 flex items-start gap-2.5 min-w-0">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
                   <div className="space-y-1 min-w-0 flex-1">
-                    <p className="font-semibold text-rose-300">
+                    <p className="font-semibold text-rose-700">
                       Could Not Process Input
                     </p>
                     <p className="leading-relaxed break-words">{inputError}</p>
@@ -790,9 +770,9 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
               {/* Extracting & Matching Progress Indicator */}
               {isExtracting && (
-                <div className="p-3.5 sm:p-4 rounded-xl cm-glass-surface flex items-center justify-between gap-3 text-xs text-amber-200 min-w-0">
+                <div className="p-3.5 sm:p-4 rounded-xl cm-glass-surface flex items-center justify-between gap-3 text-xs text-[#C81827] min-w-0">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <Loader2 className="w-4 h-4 animate-spin text-amber-400 shrink-0" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#E11D2E] shrink-0" />
                     <span className="break-words">
                       {matchProgress
                         ? `Resolving TMDB matches (${matchProgress.done} of ${matchProgress.total})...`
@@ -806,7 +786,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                     </span>
                   </div>
                   {(matchProgress || ocrProgress) && (
-                    <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
+                    <span className="font-mono font-bold text-[#E11D2E] tabular-nums shrink-0">
                       {matchProgress
                         ? Math.round(
                             (matchProgress.done /
@@ -828,34 +808,34 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
               {/* Summary Bar + Default Watched Date Picker */}
               <div className="p-3.5 sm:p-4 rounded-2xl cm-glass-surface flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 min-w-0">
                 <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5 text-xs min-w-0">
-                  <span className="text-slate-300">
+                  <span className="text-[#374151]">
                     Extracted:{' '}
-                    <strong className="text-white font-mono tabular-nums">
+                    <strong className="text-[#111827] font-mono tabular-nums">
                       {counts.total}
                     </strong>
                   </span>
-                  <span aria-hidden="true" className="text-slate-600">
+                  <span aria-hidden="true" className="text-[#4B5563]">
                     ·
                   </span>
-                  <span className="text-emerald-300">
+                  <span className="text-emerald-700">
                     Matched:{' '}
                     <strong className="font-mono tabular-nums">
                       {counts.matched}
                     </strong>
                   </span>
-                  <span aria-hidden="true" className="text-slate-600">
+                  <span aria-hidden="true" className="text-[#4B5563]">
                     ·
                   </span>
-                  <span className="text-amber-300">
+                  <span className="text-[#C81827]">
                     Needs Review:{' '}
                     <strong className="font-mono tabular-nums">
                       {counts.ambiguous}
                     </strong>
                   </span>
-                  <span aria-hidden="true" className="text-slate-600">
+                  <span aria-hidden="true" className="text-[#4B5563]">
                     ·
                   </span>
-                  <span className="text-rose-300">
+                  <span className="text-rose-700">
                     Unmatched:{' '}
                     <strong className="font-mono tabular-nums">
                       {counts.unmatched}
@@ -863,10 +843,10 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                   </span>
                   {counts.alreadyCompleted > 0 && (
                     <>
-                      <span aria-hidden="true" className="text-slate-600">
+                      <span aria-hidden="true" className="text-[#4B5563]">
                         ·
                       </span>
-                      <span className="text-sky-300">
+                      <span className="text-sky-700">
                         Already Completed:{' '}
                         <strong className="font-mono tabular-nums">
                           {counts.alreadyCompleted}
@@ -880,9 +860,9 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 w-full lg:w-auto min-w-0">
                   <label
                     htmlFor="default-watched-date"
-                    className="text-xs text-slate-300 flex items-center gap-1.5 min-w-0"
+                    className="text-xs text-[#374151] flex items-center gap-1.5 min-w-0"
                   >
-                    <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <Calendar className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
                     <span>Default Watched Date:</span>
                   </label>
                   <input
@@ -895,22 +875,14 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                         e.target.value || getTodayDateIso()
                       )
                     }
-                    className="px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white font-mono tabular-nums focus:border-amber-400/60 focus:outline-none max-w-full"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-xs text-[#111827] font-mono tabular-nums focus:border-[#E11D2E]/60 focus:outline-none max-w-full"
                   />
                 </div>
               </div>
 
               {/* Filter Tabs & Quick Selection Controls */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-                <div
-                  ref={reviewFilterBubble.containerRef}
-                  className="relative cm-glass-segmented flex items-center p-1 rounded-xl overflow-x-auto max-w-full min-w-0"
-                >
-                  <LiquidTabBubble
-                    controller={reviewFilterBubble}
-                    variant="glass"
-                    className="top-1 bottom-1 rounded-lg"
-                  />
+                <div className="relative cm-glass-segmented flex items-center gap-1 p-1 rounded-xl overflow-x-auto max-w-full min-w-0">
                   {(
                     [
                       { id: 'all', label: `All (${counts.total})` },
@@ -928,12 +900,11 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                     <button
                       key={t.id}
                       type="button"
-                      ref={reviewFilterBubble.registerTab(t.id)}
                       onClick={() => setReviewFilter(t.id)}
-                      className={`relative z-10 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                      className={`relative z-10 px-2.5 sm:px-3 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                         reviewFilter === t.id
-                          ? 'text-white'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold'
+                          : 'border-transparent text-[#6B7280] hover:text-[#111827] font-semibold'
                       }`}
                     >
                       {t.label}
@@ -952,7 +923,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                         }))
                       )
                     }
-                    className="cm-glass-control px-2.5 py-1.5 rounded-lg text-slate-300 hover:text-white whitespace-nowrap"
+                    className="cm-glass-control px-2.5 py-1.5 rounded-lg text-[#374151] hover:text-[#111827] whitespace-nowrap"
                   >
                     Select Matched Only
                   </button>
@@ -967,7 +938,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                           }))
                         )
                       }
-                      className="cm-glass-control px-2.5 py-1.5 rounded-lg text-amber-300 hover:text-amber-200 whitespace-nowrap"
+                      className="cm-glass-control px-2.5 py-1.5 rounded-lg text-[#C81827] hover:text-[#C81827] whitespace-nowrap"
                     >
                       Include Ambiguous
                     </button>
@@ -976,7 +947,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
               </div>
 
               {/* Info note about idempotent preservation */}
-              <p className="text-[11px] text-slate-400 leading-relaxed break-words">
+              <p className="text-[11px] text-[#6B7280] leading-relaxed break-words">
                 Existing personal ratings, review notes, favourites, and prior watch dates are automatically preserved. Titles currently marked as <em>Watching</em> or <em>Want to Watch</em> will be upgraded to <strong>Completed</strong>.
               </p>
 
@@ -991,8 +962,8 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                       key={row.rowId}
                       className={`p-3 sm:p-3.5 rounded-2xl border transition-colors min-w-0 box-border ${
                         row.selected && media
-                          ? 'bg-slate-900/80 border-white/15'
-                          : 'bg-black/30 border-white/5 opacity-80'
+                          ? 'bg-white/95 border-[#D1D5DB]'
+                          : 'bg-[#F3F4F6] border-[#E5E7EB] opacity-80'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
@@ -1006,15 +977,15 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                             aria-label={`Include ${
                               media?.title || row.extracted.title
                             } in import`}
-                            className="mt-2 w-4 h-4 rounded accent-amber-500 cursor-pointer disabled:opacity-30 shrink-0"
+                            className="mt-2 w-4 h-4 rounded accent-[#E11D2E] cursor-pointer disabled:opacity-30 shrink-0"
                           />
 
                           {media ? (
-                            <div className="w-11 h-15 sm:w-12 sm:h-16 rounded-lg overflow-hidden border border-white/10 shrink-0 bg-slate-900">
+                            <div className="w-11 h-15 sm:w-12 sm:h-16 rounded-lg overflow-hidden border border-[#E5E7EB] shrink-0 bg-[#F5F6F8]">
                               <MediaPoster media={media} aspect="poster" />
                             </div>
                           ) : (
-                            <div className="w-11 h-15 sm:w-12 sm:h-16 rounded-lg border border-dashed border-rose-500/40 bg-rose-500/5 flex items-center justify-center text-rose-400 shrink-0">
+                            <div className="w-11 h-15 sm:w-12 sm:h-16 rounded-lg border border-dashed border-rose-500/40 bg-rose-500/5 flex items-center justify-center text-rose-700 shrink-0">
                               <AlertCircle className="w-5 h-5" />
                             </div>
                           )}
@@ -1022,13 +993,13 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                           <div className="min-w-0 flex-1 space-y-1">
                             {media ? (
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                                <span className="font-semibold text-xs sm:text-sm text-white break-words">
+                                <span className="font-semibold text-xs sm:text-sm text-[#111827] break-words">
                                   {media.title}
                                 </span>
-                                <span className="text-xs text-slate-400 font-mono tabular-nums">
+                                <span className="text-xs text-[#6B7280] font-mono tabular-nums">
                                   ({media.year || '—'})
                                 </span>
-                                <span className="text-xs text-amber-300 flex items-center gap-1">
+                                <span className="text-xs text-[#C81827] flex items-center gap-1">
                                   {media.type === 'tv' ? (
                                     <>
                                       <Tv className="w-3 h-3 shrink-0" />
@@ -1044,39 +1015,39 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                 {row.smartMatched &&
                                   row.extracted.title.trim().toLowerCase() !==
                                     media.title.trim().toLowerCase() && (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[10px] font-medium text-amber-300">
-                                      <Sparkles className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#E11D2E]/11 border border-[#E11D2E]/30 text-[10px] font-medium text-[#C81827]">
+                                      <Sparkles className="w-2.5 h-2.5 text-[#E11D2E] shrink-0" />
                                       <span>TMDB Smart Match</span>
                                     </span>
                                   )}
                               </div>
                             ) : (
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="font-semibold text-xs sm:text-sm text-rose-300 break-words">
+                                <span className="font-semibold text-xs sm:text-sm text-rose-700 break-words">
                                   {row.extracted.title}
                                 </span>
-                                <span className="text-xs text-rose-400">
+                                <span className="text-xs text-rose-700">
                                   · Unmatched
                                 </span>
                               </div>
                             )}
 
                             {/* Original Extracted Source Line */}
-                            <div className="text-[11px] text-slate-400 break-words">
-                              Source: <span className="text-slate-300">{row.extracted.rawLine}</span>
+                            <div className="text-[11px] text-[#6B7280] break-words">
+                              Source: <span className="text-[#374151]">{row.extracted.rawLine}</span>
                               {media &&
                               row.extracted.title.trim().toLowerCase() !==
                                 media.title.trim().toLowerCase() ? (
-                                <span className="text-slate-400">
+                                <span className="text-[#6B7280]">
                                   {' '}
                                   · Canonical:{' '}
-                                  <span className="text-amber-200/90 font-medium">
+                                  <span className="text-[#C81827]/90 font-medium">
                                     {media.title}
                                   </span>
                                 </span>
                               ) : null}
                               {row.extracted.seasonNumber ? (
-                                <span className="text-amber-300 font-mono">
+                                <span className="text-[#C81827] font-mono">
                                   {' '}
                                   · S{row.extracted.seasonNumber}
                                   {row.extracted.episodeNumbers &&
@@ -1090,7 +1061,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                             {/* Match Status & Existing Account Status Line */}
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] min-w-0">
                               {row.matchStatus === 'matched' && (
-                                <span className="text-emerald-400 flex items-start sm:items-center gap-1 font-medium break-words">
+                                <span className="text-emerald-700 flex items-start sm:items-center gap-1 font-medium break-words">
                                   <CheckCircle2 className="w-3 h-3 shrink-0 mt-0.5 sm:mt-0" />
                                   <span className="break-words">
                                     {row.matchReason || 'Matched'}
@@ -1098,7 +1069,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                 </span>
                               )}
                               {row.matchStatus === 'ambiguous' && (
-                                <span className="text-amber-300 flex items-start sm:items-center gap-1 font-medium break-words">
+                                <span className="text-[#C81827] flex items-start sm:items-center gap-1 font-medium break-words">
                                   <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5 sm:mt-0" />
                                   <span className="break-words">
                                     {row.matchReason || 'Ambiguous — Verify Match'}
@@ -1106,7 +1077,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                 </span>
                               )}
                               {row.matchStatus === 'unmatched' && (
-                                <span className="text-rose-400 flex items-start sm:items-center gap-1 font-medium break-words">
+                                <span className="text-rose-700 flex items-start sm:items-center gap-1 font-medium break-words">
                                   <AlertCircle className="w-3 h-3 shrink-0 mt-0.5 sm:mt-0" />
                                   <span className="break-words">
                                     {row.matchReason ||
@@ -1116,12 +1087,12 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                               )}
 
                               {row.existingState === 'already_completed' && (
-                                <span className="text-sky-300 break-words">
+                                <span className="text-sky-700 break-words">
                                   · Already Completed in Account (preserves rating &amp; date)
                                 </span>
                               )}
                               {row.existingState === 'upgrade_to_completed' && (
-                                <span className="text-amber-300 break-words">
+                                <span className="text-[#C81827] break-words">
                                   · In Watchlist (upgrades to Completed, keeps rating/notes)
                                 </span>
                               )}
@@ -1130,7 +1101,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                         </div>
 
                         {/* Right: Per-Row Date Override & Change Match Button */}
-                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 w-full sm:w-auto shrink-0 pt-1 sm:pt-0 border-t border-white/5 sm:border-0">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 w-full sm:w-auto shrink-0 pt-1 sm:pt-0 border-t border-[#E5E7EB] sm:border-0">
                           {media && (
                             <input
                               type="date"
@@ -1140,16 +1111,16 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                 handleRowDateChange(row.rowId, e.target.value)
                               }
                               title="Watched date for Viewing Journal"
-                              className="px-2 py-1 rounded-lg bg-black/50 border border-white/10 text-[11px] text-slate-200 font-mono tabular-nums focus:border-amber-400/50 focus:outline-none min-w-0 max-w-full"
+                              className="px-2 py-1 rounded-lg bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] text-[#1F2937] font-mono tabular-nums focus:border-[#E11D2E]/50 focus:outline-none min-w-0 max-w-full"
                             />
                           )}
 
                           <button
                             type="button"
                             onClick={() => handleOpenRowSearch(row)}
-                            className="cm-glass-control px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white flex items-center gap-1 whitespace-nowrap"
+                            className="cm-glass-control px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#1F2937] hover:text-[#111827] flex items-center gap-1 whitespace-nowrap"
                           >
-                            <Search className="w-3 h-3 text-amber-400 shrink-0" />
+                            <Search className="w-3 h-3 text-[#E11D2E] shrink-0" />
                             <span>
                               {media ? 'Change Match' : 'Search Title'}
                             </span>
@@ -1164,13 +1135,13 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
                       {/* Expandable Candidate & Manual TMDB Search Panel */}
                       {isExpanded && (
-                        <div className="mt-3 pt-3 border-t border-white/10 space-y-3 min-w-0">
+                        <div className="mt-3 pt-3 border-t border-[#E5E7EB] space-y-3 min-w-0">
                           <form
                             onSubmit={handleRunOverrideSearch}
                             className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0"
                           >
                             <div className="relative flex-1 min-w-0">
-                              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                              <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
                               <input
                                 type="text"
                                 value={overrideSearchQuery}
@@ -1178,7 +1149,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                   setOverrideSearchQuery(e.target.value)
                                 }
                                 placeholder="Search TMDB title..."
-                                className="w-full min-w-0 box-border pl-8 pr-3 py-1.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:border-amber-400/60 focus:outline-none"
+                                className="w-full min-w-0 box-border pl-8 pr-3 py-1.5 rounded-lg bg-[#F3F4F6] border border-[#D1D5DB] text-xs text-[#111827] focus:border-[#E11D2E]/60 focus:outline-none"
                               />
                             </div>
 
@@ -1196,8 +1167,8 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                   onClick={() => setOverrideTypeFilter(opt.id)}
                                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                                     overrideTypeFilter === opt.id
-                                      ? 'bg-amber-500 text-slate-950 font-bold'
-                                      : 'bg-white/5 text-slate-300 hover:text-white'
+                                      ? 'bg-[#E11D2E] text-white font-bold'
+                                      : 'bg-[#F3F4F6] text-[#374151] hover:text-[#111827]'
                                   }`}
                                 >
                                   {opt.label}
@@ -1207,7 +1178,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                               <button
                                 type="submit"
                                 disabled={isSearchingOverride}
-                                className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/30 flex items-center gap-1 whitespace-nowrap ml-auto sm:ml-0"
+                                className="px-3 py-1.5 rounded-lg bg-[#E11D2E]/15 border border-[#E11D2E]/40 text-xs font-semibold text-[#C81827] hover:bg-[#E11D2E]/23 flex items-center gap-1 whitespace-nowrap ml-auto sm:ml-0"
                               >
                                 {isSearchingOverride ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -1220,7 +1191,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                           </form>
 
                           {overrideSearchResults.length === 0 ? (
-                            <p className="text-xs text-slate-400 py-2">
+                            <p className="text-xs text-[#6B7280] py-2">
                               No matching titles found. Try adjusting the title or switching Movie / Series filter.
                             </p>
                           ) : (
@@ -1240,21 +1211,21 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                     }
                                     className={`p-2 rounded-xl border text-left flex items-center gap-2.5 transition-colors min-w-0 ${
                                       isCurrent
-                                        ? 'bg-amber-500/15 border-amber-400/50'
-                                        : 'bg-black/40 border-white/10 hover:border-white/25'
+                                        ? 'bg-[#E11D2E]/11 border-[#E11D2E]/50'
+                                        : 'bg-[#F3F4F6] border-[#E5E7EB] hover:border-[#9CA3AF]'
                                     }`}
                                   >
-                                    <div className="w-8 h-11 rounded overflow-hidden shrink-0 border border-white/10">
+                                    <div className="w-8 h-11 rounded overflow-hidden shrink-0 border border-[#E5E7EB]">
                                       <MediaPoster
                                         media={cand}
                                         aspect="poster"
                                       />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                      <div className="text-xs font-semibold text-white truncate">
+                                      <div className="text-xs font-semibold text-[#111827] truncate">
                                         {cand.title}
                                       </div>
-                                      <div className="text-[11px] text-slate-400 font-mono tabular-nums truncate">
+                                      <div className="text-[11px] text-[#6B7280] font-mono tabular-nums truncate">
                                         {cand.year || '—'} ·{' '}
                                         {cand.type === 'tv'
                                           ? 'TV Series'
@@ -1263,7 +1234,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                                       </div>
                                     </div>
                                     {isCurrent && (
-                                      <Check className="w-4 h-4 text-amber-400 shrink-0" />
+                                      <Check className="w-4 h-4 text-[#E11D2E] shrink-0" />
                                     )}
                                   </button>
                                 );
@@ -1279,14 +1250,14 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
               {/* Saving Progress Banner */}
               {isImporting && importProgress && (
-                <div className="p-3.5 sm:p-4 rounded-xl cm-glass-surface flex items-center justify-between gap-3 text-xs text-amber-200 min-w-0">
+                <div className="p-3.5 sm:p-4 rounded-xl cm-glass-surface flex items-center justify-between gap-3 text-xs text-[#C81827] min-w-0">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <Loader2 className="w-4 h-4 animate-spin text-amber-400 shrink-0" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#E11D2E] shrink-0" />
                     <span className="break-words">
                       Saving completed titles to your Watchlist &amp; Viewing Journal ({importProgress.done} of {importProgress.total})...
                     </span>
                   </div>
-                  <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
+                  <span className="font-mono font-bold text-[#E11D2E] tabular-nums shrink-0">
                     {Math.round(
                       (importProgress.done /
                         Math.max(1, importProgress.total)) *
@@ -1304,16 +1275,16 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
             executionResult && (
               <div className="space-y-5 sm:space-y-6 min-w-0">
                 <div className="p-4 sm:p-5 rounded-2xl cm-glass-surface border border-emerald-500/25 flex items-start gap-3 sm:gap-4 min-w-0">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-700 shrink-0">
                     <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
                   <div className="space-y-1 min-w-0 flex-1">
-                    <h3 className="font-['Outfit'] text-base sm:text-lg font-bold text-white break-words">
+                    <h3 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] break-words">
                       {executionResult.failedItems.length === 0
                         ? 'Completed List Import Finished'
                         : 'Import Completed with Partial Warnings'}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed break-words">
+                    <p className="text-xs sm:text-sm text-[#374151] leading-relaxed break-words">
                       Your Watchlist and Viewing Journal have been updated in real time. Existing personal ratings, review notes, and favourites were preserved.
                     </p>
                   </div>
@@ -1321,39 +1292,39 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
                 {/* Results Metric Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 min-w-0">
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/10 space-y-1 min-w-0">
-                    <div className="text-[11px] sm:text-xs text-slate-400">Newly Imported</div>
-                    <div className="text-xl sm:text-2xl font-bold text-emerald-400 font-mono tabular-nums">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                    <div className="text-[11px] sm:text-xs text-[#6B7280]">Newly Imported</div>
+                    <div className="text-xl sm:text-2xl font-bold text-emerald-700 font-mono tabular-nums">
                       {executionResult.importedNewCount}
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/10 space-y-1 min-w-0">
-                    <div className="text-[11px] sm:text-xs text-slate-400">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                    <div className="text-[11px] sm:text-xs text-[#6B7280]">
                       Already Present / Updated
                     </div>
-                    <div className="text-xl sm:text-2xl font-bold text-sky-400 font-mono tabular-nums">
+                    <div className="text-xl sm:text-2xl font-bold text-sky-700 font-mono tabular-nums">
                       {executionResult.updatedExistingCount}
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/10 space-y-1 min-w-0">
-                    <div className="text-[11px] sm:text-xs text-slate-400">Skipped</div>
-                    <div className="text-xl sm:text-2xl font-bold text-slate-300 font-mono tabular-nums">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                    <div className="text-[11px] sm:text-xs text-[#6B7280]">Skipped</div>
+                    <div className="text-xl sm:text-2xl font-bold text-[#374151] font-mono tabular-nums">
                       {executionResult.skippedCount}
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/10 space-y-1 min-w-0">
-                    <div className="text-[11px] sm:text-xs text-slate-400">Unmatched</div>
-                    <div className="text-xl sm:text-2xl font-bold text-amber-400 font-mono tabular-nums">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 min-w-0">
+                    <div className="text-[11px] sm:text-xs text-[#6B7280]">Unmatched</div>
+                    <div className="text-xl sm:text-2xl font-bold text-[#E11D2E] font-mono tabular-nums">
                       {executionResult.unmatchedCount}
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-4 rounded-xl bg-black/40 border border-white/10 space-y-1 col-span-2 sm:col-span-1 min-w-0">
-                    <div className="text-[11px] sm:text-xs text-slate-400">Failed Writes</div>
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] space-y-1 col-span-2 sm:col-span-1 min-w-0">
+                    <div className="text-[11px] sm:text-xs text-[#6B7280]">Failed Writes</div>
                     <div
                       className={`text-xl sm:text-2xl font-bold font-mono tabular-nums ${
                         executionResult.failedItems.length > 0
-                          ? 'text-rose-400'
-                          : 'text-slate-400'
+                          ? 'text-rose-700'
+                          : 'text-[#6B7280]'
                       }`}
                     >
                       {executionResult.failedItems.length}
@@ -1365,8 +1336,8 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                 {executionResult.failedItems.length > 0 && (
                   <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-3 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-rose-300 min-w-0">
-                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <div className="flex items-center gap-2 text-xs font-semibold text-rose-700 min-w-0">
+                        <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
                         <span className="break-words">
                           {executionResult.failedItems.length}{' '}
                           {executionResult.failedItems.length === 1
@@ -1385,7 +1356,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                             )
                           )
                         }
-                        className="px-3.5 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 w-full sm:w-auto whitespace-nowrap"
+                        className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 w-full sm:w-auto whitespace-nowrap"
                       >
                         {isImporting ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1401,10 +1372,10 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                           key={fail.rowId}
                           className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 py-1.5 border-b border-rose-500/15 last:border-0 min-w-0"
                         >
-                          <span className="font-medium text-white break-words">
+                          <span className="font-medium text-[#111827] break-words">
                             {fail.title}
                           </span>
-                          <span className="text-rose-300 break-words">
+                          <span className="text-rose-700 break-words">
                             {fail.error}
                           </span>
                         </div>
@@ -1419,14 +1390,14 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
 
         {/* Modal Footer */}
         {isAuthenticated && (
-          <div className="px-4 sm:px-7 py-3.5 sm:py-4 pb-[max(env(safe-area-inset-bottom,0px),0.875rem)] sm:pb-4 border-t border-white/10 bg-black/50 shrink-0 box-border">
+          <div className="px-4 sm:px-7 py-3.5 sm:py-4 pb-[max(env(safe-area-inset-bottom,0px),0.875rem)] sm:pb-4 border-t border-[#E5E7EB] bg-[#F3F4F6] shrink-0 box-border">
             {step === 'input' && (
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={isExtracting}
-                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 hover:text-white flex items-center justify-center"
+                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-[#374151] hover:text-[#111827] flex items-center justify-center"
                 >
                   Cancel
                 </button>
@@ -1437,7 +1408,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                     isExtracting ||
                     (inputMode === 'file' ? !selectedFile : !pastedText.trim())
                   }
-                  className="px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 disabled:opacity-40"
+                  className="px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#E11D2E]/20 disabled:opacity-40"
                 >
                   {isExtracting ? (
                     <>
@@ -1460,21 +1431,21 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                   type="button"
                   onClick={() => setStep('input')}
                   disabled={isImporting}
-                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 hover:text-white flex items-center justify-center gap-1.5"
+                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-[#374151] hover:text-[#111827] flex items-center justify-center gap-1.5"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                   <span>Back to Input</span>
                 </button>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                  <span className="text-xs text-slate-400 font-mono tabular-nums text-center sm:text-right">
+                  <span className="text-xs text-[#6B7280] font-mono tabular-nums text-center sm:text-right">
                     {counts.selectedCount} selected
                   </span>
                   <button
                     type="button"
                     onClick={() => handleConfirmImport()}
                     disabled={isImporting || counts.selectedCount === 0}
-                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 disabled:opacity-40"
+                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#E11D2E]/20 disabled:opacity-40"
                   >
                     {isImporting ? (
                       <>
@@ -1500,9 +1471,9 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                 <button
                   type="button"
                   onClick={resetWizard}
-                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-slate-200 hover:text-white flex items-center justify-center gap-1.5"
+                  className="cm-glass-control px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-[#1F2937] hover:text-[#111827] flex items-center justify-center gap-1.5"
                 >
-                  <Upload className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <Upload className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
                   <span>Import Another List</span>
                 </button>
 
@@ -1515,7 +1486,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                           onClose();
                           onNavigateTab('watchlist');
                         }}
-                        className="cm-glass-control px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-amber-300 hover:text-amber-200 flex items-center justify-center text-center"
+                        className="cm-glass-control px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-[#C81827] hover:text-[#C81827] flex items-center justify-center text-center"
                       >
                         View Watchlist
                       </button>
@@ -1525,7 +1496,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                           onClose();
                           onNavigateTab('profile');
                         }}
-                        className="cm-glass-control px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-amber-300 hover:text-amber-200 flex items-center justify-center text-center"
+                        className="cm-glass-control px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-[#C81827] hover:text-[#C81827] flex items-center justify-center text-center"
                       >
                         View Journal
                       </button>
@@ -1534,7 +1505,7 @@ export const ImportCompletedModal: React.FC<ImportCompletedModalProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="col-span-2 sm:col-span-1 px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center"
+                    className="col-span-2 sm:col-span-1 px-5 py-2.5 min-h-[42px] rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-xs flex items-center justify-center"
                   >
                     Done
                   </button>

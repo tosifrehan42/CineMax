@@ -8,7 +8,6 @@ import {
   WATCH_STATUS_ORDER,
 } from '../types';
 import { MediaPoster } from './MediaPoster';
-import { LiquidTabBubble, useLiquidTabBubble } from './LiquidTabBubble';
 import {
   parseRuntimeMinutes,
   SUPABASE_SCHEMA_SQL,
@@ -58,7 +57,7 @@ interface WatchlistViewProps {
 
 type SortOption = 'date_added' | 'title' | 'rating' | 'personal_rating';
 
-export const WatchlistView: React.FC<WatchlistViewProps> = ({
+const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
   watchlist,
   watchedEpisodes = [],
   allMedia,
@@ -87,20 +86,27 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedMigrationSql, setCopiedMigrationSql] = useState(false);
 
+  // Precompute O(1) media lookup Map so watchlist mapping doesn't run O(W * M) .find() scans
+  const allMediaById = useMemo(() => {
+    const map = new Map<string, MediaItem>();
+    for (const item of allMedia) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [allMedia]);
+
   // Map watchlist entries to their media items (supporting dynamically paginated titles)
   const entriesWithMedia = useMemo(() => {
-    return watchlist
-      .map((entry, index) => {
-        const media = allMedia.find((m) => m.id === entry.mediaId) || entry.mediaSnapshot;
-        return { entry, media, index };
-      })
-      .filter(
-        (
-          item
-        ): item is { entry: WatchlistEntry; media: MediaItem; index: number } =>
-          item.media !== undefined
-      );
-  }, [watchlist, allMedia]);
+    const list: Array<{ entry: WatchlistEntry; media: MediaItem; index: number }> = [];
+    for (let index = 0; index < watchlist.length; index++) {
+      const entry = watchlist[index];
+      const media = allMediaById.get(entry.mediaId) || entry.mediaSnapshot;
+      if (media !== undefined) {
+        list.push({ entry, media, index });
+      }
+    }
+    return list;
+  }, [watchlist, allMediaById]);
 
   // Episode count lookup map by mediaId
   const watchedEpCountByMedia = useMemo(() => {
@@ -111,54 +117,89 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
     return map;
   }, [watchedEpisodes]);
 
-  // Calculate statistics & progress summary
-  const totalCount = entriesWithMedia.length;
-  const moviesCount = entriesWithMedia.filter((i) => i.media.type === 'movie').length;
-  const tvCount = entriesWithMedia.filter((i) => i.media.type === 'tv').length;
-  const favouritesCount = entriesWithMedia.filter((i) => i.entry.isFavourite).length;
-
-  const completedCount = entriesWithMedia.filter((i) => i.entry.status === 'completed').length;
-  const watchingCount = entriesWithMedia.filter((i) => i.entry.status === 'watching').length;
-  const planCount = entriesWithMedia.filter((i) => i.entry.status === 'plan_to_watch').length;
-  const onHoldCount = entriesWithMedia.filter((i) => i.entry.status === 'on_hold').length;
-  const droppedCount = entriesWithMedia.filter((i) => i.entry.status === 'dropped').length;
-
-  const viewModeBubble = useLiquidTabBubble<'grid' | 'table'>(
-    totalCount > 0 ? viewMode : null,
-    [totalCount]
-  );
-  const statusBubble = useLiquidTabBubble<string>(filterStatus, [
+  // Calculate statistics & progress summary in a single memoized pass
+  const {
     totalCount,
-    planCount,
-    watchingCount,
+    moviesCount,
+    tvCount,
+    favouritesCount,
     completedCount,
+    watchingCount,
+    planCount,
     onHoldCount,
     droppedCount,
-    favouritesCount,
-  ]);
-  const mediaTypeBubble = useLiquidTabBubble<'all' | 'movie' | 'tv'>(
-    totalCount > 0 ? mediaTypeFilter : null,
-    [totalCount, moviesCount, tvCount]
-  );
-  const remainingCount = Math.max(0, totalCount - completedCount - droppedCount);
-  const completionPct =
-    totalCount > 0 ? Math.min(100, Math.round((completedCount / totalCount) * 100)) : 0;
+    remainingCount,
+    completionPct,
+    totalEstimatedHours,
+    ratedEntries,
+    avgPersonalRating,
+  } = useMemo(() => {
+    let movies = 0;
+    let tv = 0;
+    let favourites = 0;
+    let completed = 0;
+    let watching = 0;
+    let plan = 0;
+    let onHold = 0;
+    let dropped = 0;
+    let totalMinutes = 0;
+    let ratingSum = 0;
+    const rated: Array<{ entry: WatchlistEntry; media: MediaItem; index: number }> = [];
 
-  const totalEstimatedMinutes = entriesWithMedia.reduce((acc, curr) => {
-    return acc + parseRuntimeMinutes(curr.media);
-  }, 0);
-  const totalEstimatedHours = totalEstimatedMinutes / 60;
+    for (const item of entriesWithMedia) {
+      const { entry, media } = item;
+      if (media.type === 'movie') movies++;
+      else if (media.type === 'tv') tv++;
 
-  const ratedEntries = entriesWithMedia.filter(
-    (i) => i.entry.personalRating && i.entry.personalRating > 0
-  );
-  const avgPersonalRating =
-    ratedEntries.length > 0
-      ? (
-          ratedEntries.reduce((acc, i) => acc + (i.entry.personalRating || 0), 0) /
-          ratedEntries.length
-        ).toFixed(1)
-      : null;
+      if (entry.isFavourite) favourites++;
+
+      switch (entry.status) {
+        case 'completed':
+          completed++;
+          break;
+        case 'watching':
+          watching++;
+          break;
+        case 'plan_to_watch':
+          plan++;
+          break;
+        case 'on_hold':
+          onHold++;
+          break;
+        case 'dropped':
+          dropped++;
+          break;
+      }
+
+      totalMinutes += parseRuntimeMinutes(media);
+
+      if (entry.personalRating && entry.personalRating > 0) {
+        rated.push(item);
+        ratingSum += entry.personalRating;
+      }
+    }
+
+    const total = entriesWithMedia.length;
+    const remaining = Math.max(0, total - completed - dropped);
+    const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+
+    return {
+      totalCount: total,
+      moviesCount: movies,
+      tvCount: tv,
+      favouritesCount: favourites,
+      completedCount: completed,
+      watchingCount: watching,
+      planCount: plan,
+      onHoldCount: onHold,
+      droppedCount: dropped,
+      remainingCount: remaining,
+      completionPct: pct,
+      totalEstimatedHours: totalMinutes / 60,
+      ratedEntries: rated,
+      avgPersonalRating: rated.length > 0 ? (ratingSum / rated.length).toFixed(1) : null,
+    };
+  }, [entriesWithMedia]);
 
   // Filtered & sorted list
   const filteredAndSorted = useMemo(() => {
@@ -230,16 +271,16 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   const getStatusBadgeClasses = (status: WatchStatus) => {
     switch (status) {
       case 'completed':
-        return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        return 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30';
       case 'watching':
-        return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+        return 'bg-sky-500/15 text-sky-700 border-sky-500/30';
       case 'on_hold':
-        return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        return 'bg-[#E11D2E]/10 text-[#C81827] border-[#E11D2E]/25';
       case 'dropped':
-        return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+        return 'bg-rose-500/15 text-rose-700 border-rose-500/30';
       case 'plan_to_watch':
       default:
-        return 'bg-white/10 text-slate-200 border-white/15';
+        return 'bg-[#ECEEF2] text-[#1F2937] border-[#D1D5DB]';
     }
   };
 
@@ -248,11 +289,11 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
         <div>
-          <h1 className="font-['Outfit'] text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2 sm:gap-2.5">
-            <Bookmark className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400 stroke-[2.2] shrink-0" />
+          <h1 className="font-['Outfit'] text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight flex items-center gap-2 sm:gap-2.5">
+            <Bookmark className="w-6 h-6 sm:w-7 sm:h-7 text-[#E11D2E] stroke-[2.2] shrink-0" />
             <span>My Checklist &amp; Watchlist</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
             Personal viewing checklist, watch statuses, episode progress, and cinephile ratings
           </p>
         </div>
@@ -262,44 +303,30 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             <button
               type="button"
               onClick={onOpenImportCompleted}
-              className="cm-glass-control min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="cm-glass-control min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#C81827] hover:text-[#991B1B] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <UploadCloud className="w-3.5 h-3.5 text-amber-400" />
+              <UploadCloud className="w-3.5 h-3.5 text-[#E11D2E]" />
               <span>Import Completed List</span>
             </button>
           )}
           {totalCount > 0 && (
-            <div
-              ref={viewModeBubble.containerRef}
-              className="relative cm-glass-segmented flex items-center gap-1 p-1 rounded-xl text-xs overflow-hidden"
-            >
-              <LiquidTabBubble
-                controller={viewModeBubble}
-                variant="glass"
-                className="top-1 bottom-1 rounded-lg"
-              />
+            <div className="relative cm-glass-segmented flex items-center gap-1 p-1 rounded-xl text-xs overflow-hidden">
               <button
-                ref={viewModeBubble.registerTab('grid')}
                 onClick={() => setViewMode('grid')}
-                className={`relative z-10 min-h-[32px] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
+                className={`relative z-10 min-h-[32px] px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${
                   viewMode === 'grid'
-                    ? viewModeBubble.ready
-                      ? 'text-white font-semibold'
-                      : 'bg-white/20 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E]/12 text-[#C81827] border-[#E11D2E]/35 font-semibold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 Poster Grid
               </button>
               <button
-                ref={viewModeBubble.registerTab('table')}
                 onClick={() => setViewMode('table')}
-                className={`relative z-10 min-h-[32px] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
+                className={`relative z-10 min-h-[32px] px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${
                   viewMode === 'table'
-                    ? viewModeBubble.ready
-                      ? 'text-white font-semibold'
-                      : 'bg-white/20 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E]/12 text-[#C81827] border-[#E11D2E]/35 font-semibold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 Checklist Table
@@ -311,20 +338,20 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
       {/* Signed-Out or Cloud Sync Banner */}
       {!isAuthenticated ? (
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/80 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-400">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#E11D2E]">
               <Cloud className="w-4 h-4" />
               <span>Signed-Out Browser Session (Local Checklist Active)</span>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
+            <p className="text-xs text-[#374151] leading-relaxed max-w-2xl">
               Your checklist, watch statuses, and TV episode progress are saved locally in this browser. Sign in to sync your library across devices with Supabase.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => onOpenAuthModal?.('signin')}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-amber-500/20 whitespace-nowrap"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#E11D2E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm shadow-[#E11D2E]/15 whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Sign In to Sync</span>
@@ -334,15 +361,15 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
       ) : (
         pendingLocalCount > 0 &&
         onImportLocalWatchlist && (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-amber-200">
-              <strong className="text-amber-300">Local Checklist Detected:</strong> You have{' '}
+          <div className="p-4 rounded-2xl bg-[#E11D2E]/[0.08] border border-[#E11D2E]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-[#B91C1C]">
+              <strong className="text-[#C81827]">Local Checklist Detected:</strong> You have{' '}
               <span className="font-mono font-bold tabular-nums">{pendingLocalCount}</span> local browser{' '}
               {pendingLocalCount === 1 ? 'item' : 'items'} ready to merge into your cloud account.
             </div>
             <button
               onClick={onImportLocalWatchlist}
-              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-lg bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold text-xs flex items-center gap-1.5 shrink-0 whitespace-nowrap"
             >
               <UploadCloud className="w-3.5 h-3.5" />
               <span>Merge to Cloud</span>
@@ -353,18 +380,18 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
       {/* Migration Helper Banner (when watched_episodes or status constraint update is needed) */}
       {isAuthenticated && migrationNeeded && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-[#E11D2E]/[0.08] border border-[#E11D2E]/25 text-xs text-[#991B1B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <p className="font-semibold text-amber-300">
+            <p className="font-semibold text-[#C81827]">
               Optional Database Upgrade: Enable Cloud Sync for On Hold, Dropped & TV Episodes
             </p>
-            <p className="text-amber-200/80">
+            <p className="text-[#991B1B]/85">
               Your changes are preserved locally. Copy and run the non-destructive Checklist Migration SQL in your Supabase SQL Editor to sync all 5 statuses and episode progress to the cloud.
             </p>
           </div>
           <button
             onClick={handleCopyMigrationSql}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-xl bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap"
           >
             {copiedMigrationSql ? (
               <>
@@ -383,12 +410,12 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
       {/* Error State Banner */}
       {error && (
-        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-3">
+        <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-xs text-red-800 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-red-300">Checklist Sync Notice</p>
+                <p className="font-semibold text-red-700">Checklist Sync Notice</p>
                 <p className="text-red-200/80 mt-0.5">{error}</p>
               </div>
             </div>
@@ -396,11 +423,11 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               {(schemaMissing || migrationNeeded) && (
                 <button
                   onClick={schemaMissing ? handleCopySql : handleCopyMigrationSql}
-                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-medium flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 rounded-lg bg-[#ECEEF2] hover:bg-[#E5E7EB] text-[#111827] font-medium flex items-center gap-1.5 whitespace-nowrap"
                 >
                   {copiedSql || copiedMigrationSql ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <Check className="w-3.5 h-3.5 text-emerald-700" />
                       <span>SQL Copied</span>
                     </>
                   ) : (
@@ -414,7 +441,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               {onRetry && (
                 <button
                   onClick={onRetry}
-                  className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-200 font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                  className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-800 font-semibold flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Retry</span>
@@ -429,21 +456,21 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
       <div className="cm-glass-surface p-3.5 sm:p-5 rounded-2xl space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="font-['Outfit'] text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+            <h2 className="font-['Outfit'] text-xs sm:text-sm font-bold text-[#111827] uppercase tracking-wider">
               Checklist Completion Progress
             </h2>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 leading-relaxed">
-              <span className="font-mono text-white font-semibold tabular-nums">{completedCount}</span>{' '}
+            <p className="text-[11px] sm:text-xs text-[#6B7280] mt-0.5 leading-relaxed">
+              <span className="font-mono text-[#111827] font-semibold tabular-nums">{completedCount}</span>{' '}
               completed ·{' '}
-              <span className="font-mono text-sky-300 font-semibold tabular-nums">{watchingCount}</span>{' '}
+              <span className="font-mono text-sky-700 font-semibold tabular-nums">{watchingCount}</span>{' '}
               watching ·{' '}
-              <span className="font-mono text-amber-300 font-semibold tabular-nums">{remainingCount}</span>{' '}
+              <span className="font-mono text-[#C81827] font-semibold tabular-nums">{remainingCount}</span>{' '}
               remaining in queue
               {watchedEpisodes.length > 0 && (
                 <>
                   {' '}
                   ·{' '}
-                  <span className="font-mono text-emerald-300 font-semibold tabular-nums">
+                  <span className="font-mono text-emerald-700 font-semibold tabular-nums">
                     {watchedEpisodes.length}
                   </span>{' '}
                   TV episodes logged
@@ -452,74 +479,74 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             </p>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-mono text-xl sm:text-2xl font-extrabold text-amber-400 tabular-nums">
+            <span className="font-mono text-xl sm:text-2xl font-extrabold text-[#E11D2E] tabular-nums">
               {completionPct}%
             </span>
-            <span className="text-xs text-slate-400">completed</span>
+            <span className="text-xs text-[#6B7280]">completed</span>
           </div>
         </div>
 
         {/* Visual Progress Bar */}
-        <div className="w-full h-2.5 bg-black/50 rounded-full overflow-hidden border border-white/5">
+        <div className="w-full h-2.5 bg-[#F3F4F6] rounded-full overflow-hidden border border-[#ECEEF2]">
           <div
-            className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400 transition-all duration-500"
+            className="h-full bg-gradient-to-r from-[#E11D2E] via-[#F43F5E] to-emerald-400 transition-all duration-500"
             style={{ width: `${completionPct}%` }}
           />
         </div>
 
         {/* 4-Column KPI Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
-          <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 flex flex-col justify-between">
-            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+          <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#6B7280] font-medium">
               Total Saved
             </span>
             <div className="mt-1 sm:mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-mono text-xl sm:text-2xl font-bold text-white tabular-nums">
+              <span className="font-mono text-xl sm:text-2xl font-bold text-[#111827] tabular-nums">
                 {totalCount}
               </span>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums">
+              <span className="text-[11px] sm:text-xs text-[#6B7280] font-mono tabular-nums">
                 {moviesCount} films · {tvCount} shows
               </span>
             </div>
           </div>
 
-          <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 flex flex-col justify-between">
-            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+          <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#6B7280] font-medium">
               Completed
             </span>
             <div className="mt-1 sm:mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-mono text-xl sm:text-2xl font-bold text-emerald-400 tabular-nums">
+              <span className="font-mono text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums">
                 {completedCount}
               </span>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums">
+              <span className="text-[11px] sm:text-xs text-[#6B7280] font-mono tabular-nums">
                 of {totalCount} titles
               </span>
             </div>
           </div>
 
-          <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 flex flex-col justify-between">
-            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+          <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#6B7280] font-medium">
               Remaining
             </span>
             <div className="mt-1 sm:mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-mono text-xl sm:text-2xl font-bold text-amber-400 tabular-nums">
+              <span className="font-mono text-xl sm:text-2xl font-bold text-[#E11D2E] tabular-nums">
                 {remainingCount}
               </span>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums">
+              <span className="text-[11px] sm:text-xs text-[#6B7280] font-mono tabular-nums">
                 ~{Math.round(totalEstimatedHours)}h runtime
               </span>
             </div>
           </div>
 
-          <div className="p-3 sm:p-3.5 rounded-xl bg-black/30 border border-white/5 flex flex-col justify-between">
-            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+          <div className="p-3 sm:p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] flex flex-col justify-between">
+            <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#6B7280] font-medium">
               Avg My Rating
             </span>
             <div className="mt-1 sm:mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-mono text-xl sm:text-2xl font-bold text-amber-300 tabular-nums">
+              <span className="font-mono text-xl sm:text-2xl font-bold text-[#C81827] tabular-nums">
                 {avgPersonalRating ? `${avgPersonalRating} ★` : '—'}
               </span>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-mono tabular-nums">
+              <span className="text-[11px] sm:text-xs text-[#6B7280] font-mono tabular-nums">
                 {ratedEntries.length} rated · {favouritesCount} favs
               </span>
             </div>
@@ -528,102 +555,73 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
       </div>
 
       {/* Status Segmented Tabs (All, Want to Watch, Watching, Completed, On Hold, Dropped, Favourites) */}
-      <div
-        ref={statusBubble.containerRef}
-        className="relative cm-glass-segmented flex items-center gap-1 sm:gap-1.5 p-1.5 rounded-xl overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <LiquidTabBubble
-          controller={statusBubble}
-          variant={filterStatus === 'favourites' ? 'rose' : 'amber'}
-          className="top-1.5 bottom-1.5 rounded-lg"
-        />
+      <div className="relative cm-glass-segmented flex items-center gap-1 sm:gap-1.5 p-1.5 rounded-xl overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
-          ref={statusBubble.registerTab('all')}
           onClick={() => setFilterStatus('all')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
             filterStatus === 'all'
-              ? statusBubble.ready
-                ? 'text-slate-950 font-bold'
-                : 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           All ({totalCount})
         </button>
         <button
-          ref={statusBubble.registerTab('plan_to_watch')}
           onClick={() => setFilterStatus('plan_to_watch')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
             filterStatus === 'plan_to_watch'
-              ? statusBubble.ready
-                ? 'text-slate-950 font-bold'
-                : 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           Want to Watch ({planCount})
         </button>
         <button
-          ref={statusBubble.registerTab('watching')}
           onClick={() => setFilterStatus('watching')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
             filterStatus === 'watching'
-              ? statusBubble.ready
-                ? 'text-slate-950 font-bold'
-                : 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           Watching ({watchingCount})
         </button>
         <button
-          ref={statusBubble.registerTab('completed')}
           onClick={() => setFilterStatus('completed')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
             filterStatus === 'completed'
-              ? statusBubble.ready
-                ? 'text-slate-950 font-bold'
-                : 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           Completed ({completedCount})
         </button>
         <button
-          ref={statusBubble.registerTab('on_hold')}
           onClick={() => setFilterStatus('on_hold')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
             filterStatus === 'on_hold'
-              ? statusBubble.ready
-                ? 'text-slate-950 font-bold'
-                : 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           On Hold ({onHoldCount})
         </button>
         <button
-          ref={statusBubble.registerTab('dropped')}
           onClick={() => setFilterStatus('dropped')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
             filterStatus === 'dropped'
-              ? statusBubble.ready
-                ? 'text-slate-950 font-bold'
-                : 'bg-amber-500 text-slate-950 font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           Dropped ({droppedCount})
         </button>
         <button
-          ref={statusBubble.registerTab('favourites')}
           onClick={() => setFilterStatus('favourites')}
-          className={`relative z-10 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap flex items-center gap-1.5 ${
+          className={`relative z-10 px-3 py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap flex items-center gap-1.5 ${
             filterStatus === 'favourites'
-              ? statusBubble.ready
-                ? 'text-white font-bold'
-                : 'bg-rose-500 text-white font-bold'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-rose-500 text-white border-rose-400 font-bold shadow-sm'
+              : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
           }`}
         >
           <Heart className="w-3 h-3 fill-current" />
@@ -636,19 +634,19 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
         <div className="cm-glass-surface flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-xl">
           {/* Search Input */}
           <div className="relative flex-1 md:max-w-md">
-            <Search className="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#E11D2E] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search saved titles by name, director, or genre..."
-              className="cm-glass-input w-full min-h-[40px] pl-9 pr-8 py-2 rounded-lg text-xs text-white placeholder:text-slate-500 focus:outline-none"
+              className="cm-glass-input w-full min-h-[40px] pl-9 pr-8 py-2 rounded-lg text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#111827] p-1"
                 aria-label="Clear checklist search"
               >
                 <X className="w-3.5 h-3.5" />
@@ -658,53 +656,36 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             {/* Media Type Filter */}
-            <div
-              ref={mediaTypeBubble.containerRef}
-              className="relative cm-glass-segmented grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-lg text-xs overflow-hidden"
-            >
-              <LiquidTabBubble
-                controller={mediaTypeBubble}
-                variant="glass"
-                className="top-1 bottom-1 rounded"
-              />
+            <div className="relative cm-glass-segmented grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-lg text-xs overflow-hidden">
               <button
-                ref={mediaTypeBubble.registerTab('all')}
                 type="button"
                 onClick={() => setMediaTypeFilter('all')}
-                className={`relative z-10 min-h-[30px] px-2 sm:px-2.5 py-1 rounded transition-colors whitespace-nowrap text-center ${
+                className={`relative z-10 min-h-[30px] px-2 sm:px-2.5 py-1 rounded border transition-colors whitespace-nowrap text-center ${
                   mediaTypeFilter === 'all'
-                    ? mediaTypeBubble.ready
-                      ? 'text-white font-semibold'
-                      : 'bg-white/15 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
                 }`}
               >
                 All Types
               </button>
               <button
-                ref={mediaTypeBubble.registerTab('movie')}
                 type="button"
                 onClick={() => setMediaTypeFilter('movie')}
-                className={`relative z-10 min-h-[30px] px-2 sm:px-2.5 py-1 rounded transition-colors whitespace-nowrap text-center ${
+                className={`relative z-10 min-h-[30px] px-2 sm:px-2.5 py-1 rounded border transition-colors whitespace-nowrap text-center ${
                   mediaTypeFilter === 'movie'
-                    ? mediaTypeBubble.ready
-                      ? 'text-white font-semibold'
-                      : 'bg-white/15 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
                 }`}
               >
                 Movies ({moviesCount})
               </button>
               <button
-                ref={mediaTypeBubble.registerTab('tv')}
                 type="button"
                 onClick={() => setMediaTypeFilter('tv')}
-                className={`relative z-10 min-h-[30px] px-2 sm:px-2.5 py-1 rounded transition-colors whitespace-nowrap text-center ${
+                className={`relative z-10 min-h-[30px] px-2 sm:px-2.5 py-1 rounded border transition-colors whitespace-nowrap text-center ${
                   mediaTypeFilter === 'tv'
-                    ? mediaTypeBubble.ready
-                      ? 'text-white font-semibold'
-                      : 'bg-white/15 text-white font-semibold'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold'
+                    : 'border-transparent text-[#6B7280] hover:text-[#111827] font-medium'
                 }`}
               >
                 Series ({tvCount})
@@ -713,14 +694,14 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
             {/* Sort Selector */}
             <div className="flex items-center justify-between sm:justify-start gap-2 text-xs">
-              <span className="text-slate-400 flex items-center gap-1 whitespace-nowrap">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-[#6B7280] flex items-center gap-1 whitespace-nowrap">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E11D2E]" />
                 <span>Sort by:</span>
               </span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="cm-glass-input min-h-[36px] flex-1 sm:flex-initial text-xs text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none"
+                className="cm-glass-input min-h-[36px] flex-1 sm:flex-initial text-xs text-[#1F2937] rounded-lg px-2.5 py-1.5 focus:outline-none"
               >
                 <option value="date_added">Date Added (Newest)</option>
                 <option value="title">Title (A–Z)</option>
@@ -734,14 +715,14 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
       {/* Main Content Area */}
       {isLoading ? (
-        <div className="py-20 text-center rounded-2xl border border-white/5 bg-slate-900/30 space-y-3">
-          <Loader2 className="w-8 h-8 mx-auto text-amber-400 animate-spin" />
-          <p className="text-sm font-medium text-slate-300">Loading your cloud checklist...</p>
+        <div className="py-20 text-center rounded-2xl border border-[#ECEEF2] bg-[#F9FAFB] space-y-3">
+          <Loader2 className="w-8 h-8 mx-auto text-[#E11D2E] animate-spin" />
+          <p className="text-sm font-medium text-[#374151]">Loading your cloud checklist...</p>
         </div>
       ) : filteredAndSorted.length === 0 ? (
-        <div className="py-20 text-center rounded-2xl border border-white/5 bg-slate-900/30">
-          <Bookmark className="w-12 h-12 mx-auto stroke-1 text-slate-600 mb-3" />
-          <h3 className="font-['Outfit'] text-lg font-bold text-white">
+        <div className="py-20 text-center rounded-2xl border border-[#ECEEF2] bg-[#F9FAFB]">
+          <Bookmark className="w-12 h-12 mx-auto stroke-1 text-[#4B5563] mb-3" />
+          <h3 className="font-['Outfit'] text-lg font-bold text-[#111827]">
             {totalCount === 0
               ? 'Your Checklist is empty'
               : searchQuery.trim()
@@ -752,7 +733,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   WATCH_STATUS_LABELS[filterStatus as WatchStatus] || filterStatus
                 }"`}
           </h3>
-          <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 leading-relaxed">
+          <p className="text-xs text-[#6B7280] max-w-md mx-auto mt-1 leading-relaxed">
             {totalCount === 0
               ? 'Start discovering visionary films and television series to curate your personal checklist and track episode progress.'
               : 'Try clearing your search filter, switching status tabs, or exploring new releases in the Discover catalogue.'}
@@ -762,7 +743,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               <button
                 type="button"
                 onClick={resetChecklistFilters}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-[#ECEEF2] hover:bg-[#E5E7EB] text-[#111827] font-semibold text-xs transition-colors"
               >
                 Reset Checklist Filters
               </button>
@@ -770,7 +751,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             <button
               type="button"
               onClick={onNavigateDiscover || onNavigateHome}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-bold text-xs hover:from-amber-300 hover:to-amber-400 shadow-md shadow-amber-500/20"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#E11D2E] text-white font-bold text-xs hover:from-[#C81827] hover:to-[#B91C1C] shadow-md shadow-[#E11D2E]/15"
             >
               Discover Movies & TV Shows
             </button>
@@ -791,7 +772,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             return (
               <div
                 key={media.id}
-                className="group cm-poster-card relative flex flex-col bg-slate-900/60 rounded-xl border border-white/5 p-2 sm:p-2.5 hover:border-amber-400/30 cm-card-glow"
+                className="group cm-poster-card relative flex flex-col bg-[#F9FAFB] rounded-xl border border-[#ECEEF2] p-2 sm:p-2.5 hover:border-[#E11D2E]/30 cm-card-glow"
               >
                 <div
                   onClick={() => onSelectMedia(media)}
@@ -818,10 +799,10 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         ? 'Completed (Click to uncheck)'
                         : 'Mark as Completed'
                     }
-                    className={`absolute top-2 left-2 p-1.5 rounded-lg backdrop-blur-md border transition-colors active:scale-90 flex items-center gap-1 text-[11px] font-semibold ${
+                    className={`absolute top-2 left-2 p-1.5 rounded-lg md:backdrop-blur-md border transition-colors active:scale-90 flex items-center gap-1 text-[11px] font-semibold ${
                       isCompleted
-                        ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-md'
-                        : 'bg-black/65 text-white/80 border-white/15 hover:bg-black/85 hover:text-white'
+                        ? 'bg-emerald-500 text-white border-emerald-400 shadow-md'
+                        : 'bg-white/95 md:bg-black/65 text-[#1F2937] border-[#D1D5DB] hover:bg-black/85 hover:text-[#111827]'
                     }`}
                   >
                     {isCompleted ? (
@@ -842,10 +823,10 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       aria-label={
                         entry.isFavourite ? 'Remove from favourites' : 'Mark as favourite'
                       }
-                      className={`absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-md border transition-colors active:scale-90 ${
+                      className={`absolute top-2 right-2 p-1.5 rounded-full md:backdrop-blur-md border transition-colors active:scale-90 ${
                         entry.isFavourite
-                          ? 'bg-rose-500/90 border-rose-400 text-white'
-                          : 'bg-black/60 border-white/10 text-white/70 hover:text-white'
+                          ? 'bg-rose-500/95 border-rose-400 text-[#111827]'
+                          : 'bg-white/95 md:bg-black/60 border-[#E5E7EB] text-white/75 hover:text-white'
                       }`}
                     >
                       <Heart
@@ -858,7 +839,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   {media.type === 'tv' && watchedEps > 0 && (
                     <div className="absolute bottom-0 inset-x-0 h-1.5 bg-black/75">
                       <div
-                        className="h-full bg-amber-400 transition-[width] duration-200"
+                        className="h-full bg-[#E11D2E] transition-[width] duration-200"
                         style={{ width: `${tvPct > 0 ? tvPct : 15}%` }}
                       />
                     </div>
@@ -868,23 +849,23 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                 {/* Title & Metadata */}
                 <div className="mt-2.5 px-1 flex-1 flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="flex items-center justify-between text-xs text-[#6B7280]">
                       <div className="flex items-center gap-1.5">
                         <span className="tabular-nums">
                           {media.year > 0 ? media.year : 'TBA'}
                         </span>
-                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span aria-hidden="true" className="text-[#4B5563]">·</span>
                         <span>{media.type === 'movie' ? 'Movie' : 'TV'}</span>
                       </div>
-                      <span className="font-mono text-amber-400 tabular-nums">
+                      <span className="font-mono text-[#E11D2E] tabular-nums">
                         ★ {media.rating.toFixed(1)}
                       </span>
                     </div>
 
                     <h4
                       onClick={() => onSelectMedia(media)}
-                      className={`text-sm font-semibold tracking-tight line-clamp-1 group-hover:text-amber-400 transition-colors cursor-pointer mt-0.5 ${
-                        isCompleted ? 'text-slate-200' : 'text-white'
+                      className={`text-sm font-semibold tracking-tight line-clamp-1 group-hover:text-[#E11D2E] transition-colors cursor-pointer mt-0.5 ${
+                        isCompleted ? 'text-[#1F2937]' : 'text-[#111827]'
                       }`}
                     >
                       {media.title}
@@ -892,9 +873,9 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 
                     {/* TV Episode Progress Pill / Action */}
                     {media.type === 'tv' && (
-                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#6B7280]">
                         <span className="font-mono tabular-nums flex items-center gap-1">
-                          <Tv className="w-3 h-3 text-amber-400" />
+                          <Tv className="w-3 h-3 text-[#E11D2E]" />
                           <span>
                             {watchedEps}/{totalEps || '?'} eps
                           </span>
@@ -902,7 +883,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectMedia(media)}
-                          className="text-amber-400 hover:text-amber-300 font-medium"
+                          className="text-[#E11D2E] hover:text-[#C81827] font-medium"
                         >
                           Track Episodes →
                         </button>
@@ -911,19 +892,19 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   </div>
 
                   {/* 5-Stage Status Switcher & Remove action */}
-                  <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between gap-1.5">
+                  <div className="mt-3 pt-2.5 border-t border-[#ECEEF2] flex items-center justify-between gap-1.5">
                     <select
                       value={entry.status}
                       onChange={(e) =>
                         onUpdateStatus(media.id, e.target.value as WatchStatus, media)
                       }
                       aria-label={`Change status for ${media.title}`}
-                      className={`flex-1 border text-[11px] font-medium rounded-lg px-2 py-1 focus:outline-none focus:border-amber-400 ${getStatusBadgeClasses(
+                      className={`flex-1 border text-[11px] font-medium rounded-lg px-2 py-1 focus:outline-none focus:border-[#E11D2E] ${getStatusBadgeClasses(
                         entry.status
                       )}`}
                     >
                       {WATCH_STATUS_ORDER.map((st) => (
-                        <option key={st} value={st} className="bg-slate-900 text-white">
+                        <option key={st} value={st} className="bg-white text-[#111827]">
                           {WATCH_STATUS_LABELS[st]}
                         </option>
                       ))}
@@ -933,7 +914,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       type="button"
                       onClick={() => onRemoveFromWatchlist(media.id)}
                       aria-label={`Remove ${media.title} from checklist`}
-                      className="p-1.5 text-slate-500 hover:text-red-400 rounded-lg hover:bg-white/5 transition-colors shrink-0 active:scale-90"
+                      className="p-1.5 text-[#6B7280] hover:text-red-400 rounded-lg hover:bg-[#F3F4F6] transition-colors shrink-0 active:scale-90"
                       title="Remove from Checklist"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -946,10 +927,10 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
         </div>
       ) : (
         /* Detailed Checklist Table View */
-        <div className="overflow-x-auto rounded-xl border border-white/5 bg-slate-900/50">
+        <div className="overflow-x-auto rounded-xl border border-[#ECEEF2] bg-[#F3F4F6]">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-white/10 bg-black/40 text-slate-400 uppercase tracking-wider font-semibold">
+              <tr className="border-b border-[#E5E7EB] bg-[#F3F4F6] text-[#6B7280] uppercase tracking-wider font-semibold">
                 <th className="py-3 px-4 w-10">Done</th>
                 <th className="py-3 px-4">Title</th>
                 <th className="py-3 px-4">Type & Progress</th>
@@ -959,7 +940,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-[#F3F4F6]">
               {filteredAndSorted.map(({ entry, media }) => {
                 const isCompleted = entry.status === 'completed';
                 const watchedEps = watchedEpCountByMedia.get(media.id) || 0;
@@ -967,7 +948,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   media.totalEpisodes || (media.seasons ? media.seasons * 8 : 0);
 
                 return (
-                  <tr key={media.id} className="hover:bg-white/5 transition-colors">
+                  <tr key={media.id} className="hover:bg-[#F3F4F6] transition-colors">
                     <td className="py-3 px-4">
                       <button
                         type="button"
@@ -983,8 +964,8 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         }
                         className={`p-1 rounded transition-colors ${
                           isCompleted
-                            ? 'text-emerald-400 hover:text-emerald-300'
-                            : 'text-slate-500 hover:text-white'
+                            ? 'text-emerald-700 hover:text-emerald-800'
+                            : 'text-[#6B7280] hover:text-[#111827]'
                         }`}
                       >
                         {isCompleted ? (
@@ -1000,14 +981,14 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         onClick={() => onSelectMedia(media)}
                         className="flex items-center gap-3 cursor-pointer group"
                       >
-                        <div className="w-10 h-14 rounded overflow-hidden shrink-0 border border-white/10">
+                        <div className="w-10 h-14 rounded overflow-hidden shrink-0 border border-[#E5E7EB]">
                           <MediaPoster media={media} aspect="poster" />
                         </div>
                         <div>
-                          <div className="font-semibold text-white group-hover:text-amber-400 transition-colors">
+                          <div className="font-semibold text-[#111827] group-hover:text-[#E11D2E] transition-colors">
                             {media.title}
                           </div>
-                          <div className="text-[11px] text-slate-400 tabular-nums">
+                          <div className="text-[11px] text-[#6B7280] tabular-nums">
                             {media.year > 0 ? media.year : 'TBA'} ·{' '}
                             {media.type === 'movie' ? 'Movie' : 'TV Series'} · Added{' '}
                             {entry.addedAt}
@@ -1016,26 +997,26 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3 px-4 text-slate-300 font-mono tabular-nums">
+                    <td className="py-3 px-4 text-[#374151] font-mono tabular-nums">
                       {media.type === 'movie' ? (
                         <span>{media.runtime || 'Feature Film'}</span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => onSelectMedia(media)}
-                          className="text-left hover:text-amber-400 transition-colors"
+                          className="text-left hover:text-[#E11D2E] transition-colors"
                         >
                           <div>
                             {watchedEps} / {totalEps || '?'} eps watched
                           </div>
-                          <div className="text-[10px] text-amber-400">
+                          <div className="text-[10px] text-[#E11D2E]">
                             Click to track episodes
                           </div>
                         </button>
                       )}
                     </td>
 
-                    <td className="py-3 px-4 font-mono font-medium text-amber-400 tabular-nums">
+                    <td className="py-3 px-4 font-mono font-medium text-[#E11D2E] tabular-nums">
                       ★ {media.rating.toFixed(1)}
                     </td>
 
@@ -1050,14 +1031,14 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         )}`}
                       >
                         {WATCH_STATUS_ORDER.map((st) => (
-                          <option key={st} value={st} className="bg-slate-900 text-white">
+                          <option key={st} value={st} className="bg-white text-[#111827]">
                             {WATCH_STATUS_LABELS[st]}
                           </option>
                         ))}
                       </select>
                     </td>
 
-                    <td className="py-3 px-4 font-mono text-amber-300 tabular-nums">
+                    <td className="py-3 px-4 font-mono text-[#C81827] tabular-nums">
                       {entry.personalRating ? `${entry.personalRating} / 10 ★` : '—'}
                     </td>
 
@@ -1067,10 +1048,10 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onToggleFavourite(media.id, media)}
-                            className={`p-1.5 rounded hover:bg-white/5 transition-colors ${
+                            className={`p-1.5 rounded hover:bg-[#F3F4F6] transition-colors ${
                               entry.isFavourite
-                                ? 'text-rose-400'
-                                : 'text-slate-400 hover:text-rose-300'
+                                ? 'text-rose-700'
+                                : 'text-[#6B7280] hover:text-rose-700'
                             }`}
                             title={
                               entry.isFavourite
@@ -1086,7 +1067,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onRemoveFromWatchlist(media.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-400 rounded hover:bg-white/5 transition-colors"
+                          className="p-1.5 text-[#6B7280] hover:text-red-400 rounded hover:bg-[#F3F4F6] transition-colors"
                           title="Remove from Checklist"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1103,3 +1084,6 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
     </div>
   );
 };
+
+export const WatchlistView = React.memo(WatchlistViewComponent);
+

@@ -41,7 +41,11 @@ import {
   clearPasswordRecoveryFlowState,
   inspectRecoveryUrlState,
 } from './services/supabaseClient';
-import { Navbar } from './components/Navbar';
+import {
+  Navbar,
+  DesktopSidebar,
+  SidebarContinueItem,
+} from './components/Navbar';
 import { HomeView } from './components/HomeView';
 import { AuthScreen, AuthScreenMode } from './components/AuthScreen';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
@@ -286,6 +290,7 @@ export default function App() {
   const [estimatorInitialSeason, setEstimatorInitialSeason] = useState<
     number | undefined
   >(undefined);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   // Listen for Capacitor Android deep-link intents (custom scheme in.vertexstudios.cinemax://reset-password or HTTPS App Link)
   useEffect(() => {
@@ -815,7 +820,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAuthenticated]);
 
-  // Precompute O(1) lookup Maps for watchlist status and episode counts across 150+ cards
+  // Precompute O(1) lookup Maps for knownMedia, watchlist status, and episode counts across 150+ cards
+  const knownMediaById = useMemo(() => {
+    const map = new Map<string, MediaItem>();
+    for (const item of knownMedia) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [knownMedia]);
+
   const watchlistStatusMap = useMemo(() => {
     const map = new Map<string, WatchStatus>();
     for (const item of activeWatchlist) {
@@ -831,6 +844,34 @@ export default function App() {
     }
     return map;
   }, [activeWatchedEpisodes]);
+
+  // Keep latest state in a synchronous ref so stable callbacks never invalidate React.memo on 150+ MediaCards
+  const runtimeStateRef = useRef({
+    isAuthenticated,
+    authUser,
+    userProfile,
+    cloudWatchlist,
+    localWatchlist,
+    activeWatchlist,
+    watchHistory,
+    cloudWatchedEpisodes,
+    localWatchedEpisodes,
+    activeWatchedEpisodes,
+    knownMediaById,
+  });
+  runtimeStateRef.current = {
+    isAuthenticated,
+    authUser,
+    userProfile,
+    cloudWatchlist,
+    localWatchlist,
+    activeWatchlist,
+    watchHistory,
+    cloudWatchedEpisodes,
+    localWatchedEpisodes,
+    activeWatchedEpisodes,
+    knownMediaById,
+  };
 
   const isInWatchlist = useCallback(
     (id: string) => watchlistStatusMap.has(id),
@@ -852,7 +893,7 @@ export default function App() {
     setIsAuthModalOpen(true);
   }, []);
 
-  const handleSignOut = async () => {
+  const handleSignOut = useCallback(async () => {
     activeAuthUserIdRef.current = null;
     lastLoadedCloudUserIdRef.current = null;
     hasVerifiedInMemoryForUserRef.current = null;
@@ -873,17 +914,23 @@ export default function App() {
     setCloudWatchlist([]);
     setWatchHistory([]);
     setCloudWatchedEpisodes([]);
-  };
+  }, [navigateToTab]);
 
-  const handleToggleWatchlist = async (mediaId: string, mediaObj?: MediaItem) => {
+  const handleToggleWatchlist = useCallback(async (mediaId: string, mediaObj?: MediaItem) => {
     const opKey = `toggle-${mediaId}`;
     if (inFlightChecklistOps.current.has(opKey)) return;
     inFlightChecklistOps.current.add(opKey);
 
     try {
-      const snapshot = mediaObj || knownMedia.find((m) => m.id === mediaId);
+      const {
+        isAuthenticated: isAuthNow,
+        authUser: userNow,
+        cloudWatchlist: cloudNow,
+        knownMediaById: mediaMapNow,
+      } = runtimeStateRef.current;
+      const snapshot = mediaObj || mediaMapNow.get(mediaId);
 
-      if (!isAuthenticated || !authUser) {
+      if (!isAuthNow || !userNow) {
         setLocalWatchlist((prev) => {
           const exists = prev.some((item) => item.mediaId === mediaId);
           if (exists) {
@@ -903,25 +950,25 @@ export default function App() {
         return;
       }
 
-      const exists = cloudWatchlist.some((item) => item.mediaId === mediaId);
+      const exists = cloudNow.some((item) => item.mediaId === mediaId);
       if (exists) {
-        const previous = [...cloudWatchlist];
+        const previous = [...cloudNow];
         setCloudWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
           enqueueOfflineMutation({
-            dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-            userId: authUser.id,
+            dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+            userId: userNow.id,
             type: 'DELETE_WATCHLIST',
             mediaId,
           });
           return;
         }
-        const { error } = await deleteWatchlistItem(authUser.id, mediaId);
+        const { error } = await deleteWatchlistItem(userNow.id, mediaId);
         if (error) {
           if (isNetworkOfflineError(error)) {
             enqueueOfflineMutation({
-              dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-              userId: authUser.id,
+              dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+              userId: userNow.id,
               type: 'DELETE_WATCHLIST',
               mediaId,
             });
@@ -942,23 +989,23 @@ export default function App() {
         setCloudWatchlist((prev) => [optimisticEntry, ...prev]);
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
           enqueueOfflineMutation({
-            dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-            userId: authUser.id,
+            dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+            userId: userNow.id,
             type: 'UPSERT_WATCHLIST',
             entry: optimisticEntry,
           });
           return;
         }
         const { item, error, migrationNeeded: mig } = await upsertWatchlistItem(
-          authUser.id,
+          userNow.id,
           optimisticEntry
         );
         if (mig) setMigrationNeeded(true);
         if (error) {
           if (isNetworkOfflineError(error)) {
             enqueueOfflineMutation({
-              dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-              userId: authUser.id,
+              dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+              userId: userNow.id,
               type: 'UPSERT_WATCHLIST',
               entry: optimisticEntry,
             });
@@ -975,12 +1022,18 @@ export default function App() {
     } finally {
       inFlightChecklistOps.current.delete(opKey);
     }
-  };
+  }, []);
 
-  const handleToggleFavourite = async (mediaId: string, mediaObj?: MediaItem) => {
-    const snapshot = mediaObj || knownMedia.find((m) => m.id === mediaId);
+  const handleToggleFavourite = useCallback(async (mediaId: string, mediaObj?: MediaItem) => {
+    const {
+      isAuthenticated: isAuthNow,
+      authUser: userNow,
+      cloudWatchlist: cloudNow,
+      knownMediaById: mediaMapNow,
+    } = runtimeStateRef.current;
+    const snapshot = mediaObj || mediaMapNow.get(mediaId);
 
-    if (!isAuthenticated || !authUser) {
+    if (!isAuthNow || !userNow) {
       setLocalWatchlist((prev) => {
         const existing = prev.find((item) => item.mediaId === mediaId);
         if (existing) {
@@ -1009,7 +1062,7 @@ export default function App() {
       return;
     }
 
-    const existing = cloudWatchlist.find((item) => item.mediaId === mediaId);
+    const existing = cloudNow.find((item) => item.mediaId === mediaId);
     const updatedEntry: WatchlistEntry = existing
       ? {
           ...existing,
@@ -1034,8 +1087,8 @@ export default function App() {
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueueOfflineMutation({
-        dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-        userId: authUser.id,
+        dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+        userId: userNow.id,
         type: 'UPSERT_WATCHLIST',
         entry: updatedEntry,
       });
@@ -1043,15 +1096,15 @@ export default function App() {
     }
 
     const { item, error, migrationNeeded: mig } = await upsertWatchlistItem(
-      authUser.id,
+      userNow.id,
       updatedEntry
     );
     if (mig) setMigrationNeeded(true);
     if (error) {
       if (isNetworkOfflineError(error)) {
         enqueueOfflineMutation({
-          dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-          userId: authUser.id,
+          dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+          userId: userNow.id,
           type: 'UPSERT_WATCHLIST',
           entry: updatedEntry,
         });
@@ -1063,165 +1116,146 @@ export default function App() {
         prev.map((i) => (i.mediaId === mediaId ? item : i))
       );
     }
-  };
+  }, []);
 
-  const handleUpdateWatchlistDetails = async (
-    mediaId: string,
-    status: WatchStatus,
-    rating?: number,
-    notes?: string,
-    mediaObj?: MediaItem,
-    watchedAt?: string
-  ) => {
-    const snapshot = mediaObj || knownMedia.find((m) => m.id === mediaId);
+  const handleUpdateWatchlistDetails = useCallback(
+    async (
+      mediaId: string,
+      status: WatchStatus,
+      rating?: number,
+      notes?: string,
+      mediaObj?: MediaItem,
+      watchedAt?: string
+    ) => {
+      const {
+        isAuthenticated: isAuthNow,
+        authUser: userNow,
+        cloudWatchlist: cloudNow,
+        watchHistory: historyNow,
+        knownMediaById: mediaMapNow,
+      } = runtimeStateRef.current;
+      const snapshot = mediaObj || mediaMapNow.get(mediaId);
 
-    if (!isAuthenticated || !authUser) {
-      setLocalWatchlist((prev) => {
-        const exists = prev.some((item) => item.mediaId === mediaId);
-        if (exists) {
-          return prev.map((item) => {
-            if (item.mediaId === mediaId) {
-              return {
-                ...item,
+      if (!isAuthNow || !userNow) {
+        setLocalWatchlist((prev) => {
+          const exists = prev.some((item) => item.mediaId === mediaId);
+          if (exists) {
+            return prev.map((item) => {
+              if (item.mediaId === mediaId) {
+                return {
+                  ...item,
+                  status,
+                  updatedAt: watchedAt || new Date().toISOString().split('T')[0],
+                  personalRating: rating !== undefined ? rating : item.personalRating,
+                  personalNotes: notes !== undefined ? notes : item.personalNotes,
+                  mediaSnapshot: snapshot || item.mediaSnapshot,
+                };
+              }
+              return item;
+            });
+          } else {
+            return [
+              {
+                mediaId,
                 status,
+                isFavourite: false,
+                addedAt: new Date().toISOString().split('T')[0],
                 updatedAt: watchedAt || new Date().toISOString().split('T')[0],
-                personalRating: rating !== undefined ? rating : item.personalRating,
-                personalNotes: notes !== undefined ? notes : item.personalNotes,
-                mediaSnapshot: snapshot || item.mediaSnapshot,
-              };
-            }
-            return item;
-          });
-        } else {
-          return [
-            {
-              mediaId,
-              status,
-              isFavourite: false,
-              addedAt: new Date().toISOString().split('T')[0],
-              updatedAt: watchedAt || new Date().toISOString().split('T')[0],
-              personalRating: rating || 0,
-              personalNotes: notes || '',
-              mediaSnapshot: snapshot,
-            },
-            ...prev,
-          ];
-        }
-      });
-      return;
-    }
-
-    const previousList = [...cloudWatchlist];
-    const existing = cloudWatchlist.find((item) => item.mediaId === mediaId);
-    const nextEntry: WatchlistEntry = {
-      mediaId,
-      status,
-      isFavourite: existing?.isFavourite ?? false,
-      addedAt: existing?.addedAt || new Date().toISOString().split('T')[0],
-      updatedAt: watchedAt || new Date().toISOString().split('T')[0],
-      personalRating: rating !== undefined ? rating : existing?.personalRating || 0,
-      personalNotes: notes !== undefined ? notes : existing?.personalNotes || '',
-      mediaSnapshot: snapshot || existing?.mediaSnapshot,
-    };
-
-    setCloudWatchlist((prev) => {
-      if (existing) {
-        return prev.map((i) => (i.mediaId === mediaId ? nextEntry : i));
-      }
-      return [nextEntry, ...prev];
-    });
-
-    const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
-    if (isOfflineNow) {
-      enqueueOfflineMutation({
-        dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-        userId: authUser.id,
-        type: 'UPSERT_WATCHLIST',
-        entry: nextEntry,
-      });
-    } else {
-      const { item, error, migrationNeeded: mig } = await upsertWatchlistItem(
-        authUser.id,
-        nextEntry
-      );
-      if (mig) setMigrationNeeded(true);
-      if (error) {
-        if (isNetworkOfflineError(error)) {
-          enqueueOfflineMutation({
-            dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-            userId: authUser.id,
-            type: 'UPSERT_WATCHLIST',
-            entry: nextEntry,
-          });
-        } else {
-          setCloudError(error);
-          // Roll back optimistic status change if database constraint rejected it
-          setCloudWatchlist(previousList);
-          return;
-        }
-      } else if (item) {
-        setCloudWatchlist((prev) =>
-          prev.map((i) => (i.mediaId === mediaId ? item : i))
-        );
-      }
-    }
-
-    // If marked as completed, also record/update watched history with date & personal rating
-    if (status === 'completed') {
-      const existingHistory = watchHistory.find((h) => h.mediaId === mediaId);
-      const targetWatchedAt =
-        watchedAt || existingHistory?.watchedAt || new Date().toISOString();
-      const targetMedia = snapshot || existing?.mediaSnapshot;
-      const optimisticHistoryEntry: WatchHistoryEntry = {
-        id: existingHistory?.id || `offline-hist-${mediaId}`,
-        mediaId,
-        tmdbId: 0,
-        mediaType: targetMedia?.type || 'movie',
-        watchedAt: targetWatchedAt,
-        personalRating: nextEntry.personalRating,
-        reviewNotes: nextEntry.personalNotes,
-        runtimeMinutes: parseRuntimeMinutes(targetMedia),
-        mediaSnapshot: targetMedia,
-      };
-
-      setWatchHistory((prev) => {
-        const filtered = prev.filter((h) => h.mediaId !== mediaId);
-        return [optimisticHistoryEntry, ...filtered].sort(
-          (a, b) => new Date(b.watchedAt).getTime() - new Date(a.watchedAt).getTime()
-        );
-      });
-
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        enqueueOfflineMutation({
-          dedupeKey: `${authUser.id}:history:${mediaId}`,
-          userId: authUser.id,
-          type: 'UPSERT_HISTORY',
-          payload: {
-            mediaId,
-            media: targetMedia,
-            watchedAt: targetWatchedAt,
-            personalRating: nextEntry.personalRating,
-            reviewNotes: nextEntry.personalNotes,
-          },
+                personalRating: rating || 0,
+                personalNotes: notes || '',
+                mediaSnapshot: snapshot,
+              },
+              ...prev,
+            ];
+          }
         });
         return;
       }
 
-      const { entry: historyEntry, error: historyError } = await upsertWatchHistoryItem(
-        authUser.id,
-        {
+      const previousList = [...cloudNow];
+      const existing = cloudNow.find((item) => item.mediaId === mediaId);
+      const nextEntry: WatchlistEntry = {
+        mediaId,
+        status,
+        isFavourite: existing?.isFavourite ?? false,
+        addedAt: existing?.addedAt || new Date().toISOString().split('T')[0],
+        updatedAt: watchedAt || new Date().toISOString().split('T')[0],
+        personalRating: rating !== undefined ? rating : existing?.personalRating || 0,
+        personalNotes: notes !== undefined ? notes : existing?.personalNotes || '',
+        mediaSnapshot: snapshot || existing?.mediaSnapshot,
+      };
+
+      setCloudWatchlist((prev) => {
+        if (existing) {
+          return prev.map((i) => (i.mediaId === mediaId ? nextEntry : i));
+        }
+        return [nextEntry, ...prev];
+      });
+
+      const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+      if (isOfflineNow) {
+        enqueueOfflineMutation({
+          dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+          userId: userNow.id,
+          type: 'UPSERT_WATCHLIST',
+          entry: nextEntry,
+        });
+      } else {
+        const { item, error, migrationNeeded: mig } = await upsertWatchlistItem(
+          userNow.id,
+          nextEntry
+        );
+        if (mig) setMigrationNeeded(true);
+        if (error) {
+          if (isNetworkOfflineError(error)) {
+            enqueueOfflineMutation({
+              dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+              userId: userNow.id,
+              type: 'UPSERT_WATCHLIST',
+              entry: nextEntry,
+            });
+          } else {
+            setCloudError(error);
+            // Roll back optimistic status change if database constraint rejected it
+            setCloudWatchlist(previousList);
+            return;
+          }
+        } else if (item) {
+          setCloudWatchlist((prev) =>
+            prev.map((i) => (i.mediaId === mediaId ? item : i))
+          );
+        }
+      }
+
+      // If marked as completed, also record/update watched history with date & personal rating
+      if (status === 'completed') {
+        const existingHistory = historyNow.find((h) => h.mediaId === mediaId);
+        const targetWatchedAt =
+          watchedAt || existingHistory?.watchedAt || new Date().toISOString();
+        const targetMedia = snapshot || existing?.mediaSnapshot;
+        const optimisticHistoryEntry: WatchHistoryEntry = {
+          id: existingHistory?.id || `offline-hist-${mediaId}`,
           mediaId,
-          media: targetMedia,
+          tmdbId: 0,
+          mediaType: targetMedia?.type || 'movie',
           watchedAt: targetWatchedAt,
           personalRating: nextEntry.personalRating,
           reviewNotes: nextEntry.personalNotes,
-        }
-      );
-      if (historyError) {
-        if (isNetworkOfflineError(historyError)) {
+          runtimeMinutes: parseRuntimeMinutes(targetMedia),
+          mediaSnapshot: targetMedia,
+        };
+
+        setWatchHistory((prev) => {
+          const filtered = prev.filter((h) => h.mediaId !== mediaId);
+          return [optimisticHistoryEntry, ...filtered].sort(
+            (a, b) => new Date(b.watchedAt).getTime() - new Date(a.watchedAt).getTime()
+          );
+        });
+
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
           enqueueOfflineMutation({
-            dedupeKey: `${authUser.id}:history:${mediaId}`,
-            userId: authUser.id,
+            dedupeKey: `${userNow.id}:history:${mediaId}`,
+            userId: userNow.id,
             type: 'UPSERT_HISTORY',
             payload: {
               mediaId,
@@ -1231,45 +1265,80 @@ export default function App() {
               reviewNotes: nextEntry.personalNotes,
             },
           });
-        } else {
-          setCloudError(historyError);
+          return;
         }
-      } else if (historyEntry) {
-        setWatchHistory((prev) => {
-          const filtered = prev.filter((h) => h.mediaId !== mediaId);
-          return [historyEntry, ...filtered].sort(
-            (a, b) => new Date(b.watchedAt).getTime() - new Date(a.watchedAt).getTime()
-          );
-        });
-      }
-    }
-  };
 
-  const handleRemoveFromWatchlist = async (mediaId: string) => {
-    if (!isAuthenticated || !authUser) {
+        const { entry: historyEntry, error: historyError } = await upsertWatchHistoryItem(
+          userNow.id,
+          {
+            mediaId,
+            media: targetMedia,
+            watchedAt: targetWatchedAt,
+            personalRating: nextEntry.personalRating,
+            reviewNotes: nextEntry.personalNotes,
+          }
+        );
+        if (historyError) {
+          if (isNetworkOfflineError(historyError)) {
+            enqueueOfflineMutation({
+              dedupeKey: `${userNow.id}:history:${mediaId}`,
+              userId: userNow.id,
+              type: 'UPSERT_HISTORY',
+              payload: {
+                mediaId,
+                media: targetMedia,
+                watchedAt: targetWatchedAt,
+                personalRating: nextEntry.personalRating,
+                reviewNotes: nextEntry.personalNotes,
+              },
+            });
+          } else {
+            setCloudError(historyError);
+          }
+        } else if (historyEntry) {
+          setWatchHistory((prev) => {
+            const filtered = prev.filter((h) => h.mediaId !== mediaId);
+            return [historyEntry, ...filtered].sort(
+              (a, b) => new Date(b.watchedAt).getTime() - new Date(a.watchedAt).getTime()
+            );
+          });
+        }
+      }
+    },
+    []
+  );
+
+  const handleRemoveFromWatchlist = useCallback(async (mediaId: string) => {
+    const {
+      isAuthenticated: isAuthNow,
+      authUser: userNow,
+      cloudWatchlist: cloudNow,
+    } = runtimeStateRef.current;
+
+    if (!isAuthNow || !userNow) {
       setLocalWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
       return;
     }
 
-    const previous = [...cloudWatchlist];
+    const previous = [...cloudNow];
     setCloudWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueueOfflineMutation({
-        dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-        userId: authUser.id,
+        dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+        userId: userNow.id,
         type: 'DELETE_WATCHLIST',
         mediaId,
       });
       return;
     }
 
-    const { error } = await deleteWatchlistItem(authUser.id, mediaId);
+    const { error } = await deleteWatchlistItem(userNow.id, mediaId);
     if (error) {
       if (isNetworkOfflineError(error)) {
         enqueueOfflineMutation({
-          dedupeKey: `${authUser.id}:watchlist:${mediaId}`,
-          userId: authUser.id,
+          dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+          userId: userNow.id,
           type: 'DELETE_WATCHLIST',
           mediaId,
         });
@@ -1278,233 +1347,258 @@ export default function App() {
         setCloudWatchlist(previous);
       }
     }
-  };
+  }, []);
 
-  const handleUpdateStatus = async (
-    mediaId: string,
-    status: WatchStatus,
-    mediaObj?: MediaItem
-  ) => {
-    const existing = activeWatchlist.find((item) => item.mediaId === mediaId);
-    const snapshot =
-      mediaObj || existing?.mediaSnapshot || knownMedia.find((m) => m.id === mediaId);
-    await handleUpdateWatchlistDetails(
-      mediaId,
-      status,
-      existing?.personalRating,
-      existing?.personalNotes,
-      snapshot
-    );
-  };
+  const handleUpdateStatus = useCallback(
+    async (mediaId: string, status: WatchStatus, mediaObj?: MediaItem) => {
+      const { activeWatchlist: listNow, knownMediaById: mediaMapNow } = runtimeStateRef.current;
+      const existing = listNow.find((item) => item.mediaId === mediaId);
+      const snapshot = mediaObj || existing?.mediaSnapshot || mediaMapNow.get(mediaId);
+      await handleUpdateWatchlistDetails(
+        mediaId,
+        status,
+        existing?.personalRating,
+        existing?.personalNotes,
+        snapshot
+      );
+    },
+    [handleUpdateWatchlistDetails]
+  );
 
   // Auto-calculate TV show status based on watched episode count vs total known episodes
-  const syncTvStatusAfterEpisodeChange = async (
-    media: MediaItem,
-    newWatchedCount: number,
-    totalKnownEpisodes: number
-  ) => {
-    const currentEntry = activeWatchlist.find((w) => w.mediaId === media.id);
-    const currentStatus = currentEntry?.status;
+  const syncTvStatusAfterEpisodeChange = useCallback(
+    async (media: MediaItem, newWatchedCount: number, totalKnownEpisodes: number) => {
+      const { activeWatchlist: listNow } = runtimeStateRef.current;
+      const currentEntry = listNow.find((w) => w.mediaId === media.id);
+      const currentStatus = currentEntry?.status;
 
-    if (totalKnownEpisodes > 0 && newWatchedCount >= totalKnownEpisodes) {
-      if (currentStatus !== 'completed') {
-        await handleUpdateStatus(media.id, 'completed', media);
+      if (totalKnownEpisodes > 0 && newWatchedCount >= totalKnownEpisodes) {
+        if (currentStatus !== 'completed') {
+          await handleUpdateStatus(media.id, 'completed', media);
+        }
+      } else if (newWatchedCount > 0) {
+        // Auto-switch to Watching when at least 1 episode is watched (and not all episodes are watched)
+        if (!currentStatus || currentStatus === 'plan_to_watch' || currentStatus === 'completed') {
+          await handleUpdateStatus(media.id, 'watching', media);
+        }
       }
-    } else if (newWatchedCount > 0) {
-      // Auto-switch to Watching when at least 1 episode is watched (and not all episodes are watched)
-      if (!currentStatus || currentStatus === 'plan_to_watch' || currentStatus === 'completed') {
-        await handleUpdateStatus(media.id, 'watching', media);
-      }
-    }
-  };
+    },
+    [handleUpdateStatus]
+  );
 
   // Toggle a single TV episode watched/unwatched
-  const handleToggleEpisodeWatched = async (
-    media: MediaItem,
-    seasonNumber: number,
-    episodeNumber: number,
-    watched: boolean,
-    totalKnownEpisodes: number
-  ) => {
-    const opKey = `ep-${media.id}-s${seasonNumber}-e${episodeNumber}`;
-    if (inFlightChecklistOps.current.has(opKey)) return;
-    inFlightChecklistOps.current.add(opKey);
+  const handleToggleEpisodeWatched = useCallback(
+    async (
+      media: MediaItem,
+      seasonNumber: number,
+      episodeNumber: number,
+      watched: boolean,
+      totalKnownEpisodes: number
+    ) => {
+      const opKey = `ep-${media.id}-s${seasonNumber}-e${episodeNumber}`;
+      if (inFlightChecklistOps.current.has(opKey)) return;
+      inFlightChecklistOps.current.add(opKey);
 
-    try {
-      const updateList = (prev: WatchedEpisodeEntry[]) => {
-        const filtered = prev.filter(
-          (e) =>
-            !(
-              e.mediaId === media.id &&
-              e.seasonNumber === seasonNumber &&
-              e.episodeNumber === episodeNumber
-            )
-        );
-        if (watched) {
-          return [
-            ...filtered,
-            {
-              mediaId: media.id,
-              seasonNumber,
-              episodeNumber,
-              watchedAt: new Date().toISOString(),
-            },
-          ];
-        }
-        return filtered;
-      };
+      try {
+        const {
+          isAuthenticated: isAuthNow,
+          authUser: userNow,
+          cloudWatchedEpisodes: cloudEpsNow,
+          activeWatchedEpisodes: activeEpsNow,
+        } = runtimeStateRef.current;
 
-      const nextEpisodes = updateList(activeWatchedEpisodes);
-      const newCountForShow = nextEpisodes.filter((e) => e.mediaId === media.id).length;
-
-      // Always keep local storage in sync as a resilient fallback
-      setLocalWatchedEpisodes((prev) => updateList(prev));
-
-      if (isAuthenticated && authUser) {
-        const previousCloud = [...cloudWatchedEpisodes];
-        setCloudWatchedEpisodes((prev) => updateList(prev));
-
-        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          enqueueOfflineMutation({
-            dedupeKey: `${authUser.id}:ep:${media.id}:${seasonNumber}:${episodeNumber}`,
-            userId: authUser.id,
-            type: 'TOGGLE_EPISODE',
-            mediaId: media.id,
-            seasonNumber,
-            episodeNumber,
-            watched,
-          });
-        } else {
-          const { error, migrationNeeded: mig } = await toggleWatchedEpisodeInDb(
-            authUser.id,
-            media.id,
-            seasonNumber,
-            episodeNumber,
-            watched
+        const updateList = (prev: WatchedEpisodeEntry[]) => {
+          const filtered = prev.filter(
+            (e) =>
+              !(
+                e.mediaId === media.id &&
+                e.seasonNumber === seasonNumber &&
+                e.episodeNumber === episodeNumber
+              )
           );
-          if (mig) {
-            setEpisodesTableReady(false);
-            setMigrationNeeded(true);
-          } else if (error) {
-            if (isNetworkOfflineError(error)) {
-              enqueueOfflineMutation({
-                dedupeKey: `${authUser.id}:ep:${media.id}:${seasonNumber}:${episodeNumber}`,
-                userId: authUser.id,
-                type: 'TOGGLE_EPISODE',
+          if (watched) {
+            return [
+              ...filtered,
+              {
                 mediaId: media.id,
                 seasonNumber,
                 episodeNumber,
-                watched,
-              });
-            } else {
-              setCloudError(error);
-              setCloudWatchedEpisodes(previousCloud);
-              return;
+                watchedAt: new Date().toISOString(),
+              },
+            ];
+          }
+          return filtered;
+        };
+
+        const nextEpisodes = updateList(activeEpsNow);
+        const newCountForShow = nextEpisodes.filter((e) => e.mediaId === media.id).length;
+
+        // Always keep local storage in sync as a resilient fallback
+        setLocalWatchedEpisodes((prev) => updateList(prev));
+
+        if (isAuthNow && userNow) {
+          const previousCloud = [...cloudEpsNow];
+          setCloudWatchedEpisodes((prev) => updateList(prev));
+
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            enqueueOfflineMutation({
+              dedupeKey: `${userNow.id}:ep:${media.id}:${seasonNumber}:${episodeNumber}`,
+              userId: userNow.id,
+              type: 'TOGGLE_EPISODE',
+              mediaId: media.id,
+              seasonNumber,
+              episodeNumber,
+              watched,
+            });
+          } else {
+            const { error, migrationNeeded: mig } = await toggleWatchedEpisodeInDb(
+              userNow.id,
+              media.id,
+              seasonNumber,
+              episodeNumber,
+              watched
+            );
+            if (mig) {
+              setEpisodesTableReady(false);
+              setMigrationNeeded(true);
+            } else if (error) {
+              if (isNetworkOfflineError(error)) {
+                enqueueOfflineMutation({
+                  dedupeKey: `${userNow.id}:ep:${media.id}:${seasonNumber}:${episodeNumber}`,
+                  userId: userNow.id,
+                  type: 'TOGGLE_EPISODE',
+                  mediaId: media.id,
+                  seasonNumber,
+                  episodeNumber,
+                  watched,
+                });
+              } else {
+                setCloudError(error);
+                setCloudWatchedEpisodes(previousCloud);
+                return;
+              }
             }
           }
         }
-      }
 
-      await syncTvStatusAfterEpisodeChange(media, newCountForShow, totalKnownEpisodes);
-    } finally {
-      inFlightChecklistOps.current.delete(opKey);
-    }
-  };
+        await syncTvStatusAfterEpisodeChange(media, newCountForShow, totalKnownEpisodes);
+      } finally {
+        inFlightChecklistOps.current.delete(opKey);
+      }
+    },
+    [syncTvStatusAfterEpisodeChange]
+  );
 
   // Batch toggle an entire TV season watched/unwatched
-  const handleToggleSeasonWatched = async (
-    media: MediaItem,
-    seasonNumber: number,
-    episodeNumbers: number[],
-    watched: boolean,
-    totalKnownEpisodes: number
-  ) => {
-    const opKey = `season-${media.id}-s${seasonNumber}`;
-    if (inFlightChecklistOps.current.has(opKey)) return;
-    inFlightChecklistOps.current.add(opKey);
+  const handleToggleSeasonWatched = useCallback(
+    async (
+      media: MediaItem,
+      seasonNumber: number,
+      episodeNumbers: number[],
+      watched: boolean,
+      totalKnownEpisodes: number
+    ) => {
+      const opKey = `season-${media.id}-s${seasonNumber}`;
+      if (inFlightChecklistOps.current.has(opKey)) return;
+      inFlightChecklistOps.current.add(opKey);
 
-    try {
-      const epSet = new Set(episodeNumbers);
-      const updateList = (prev: WatchedEpisodeEntry[]) => {
-        const filtered = prev.filter(
-          (e) =>
-            !(
-              e.mediaId === media.id &&
-              e.seasonNumber === seasonNumber &&
-              epSet.has(e.episodeNumber)
-            )
-        );
-        if (watched) {
-          const now = new Date().toISOString();
-          const added: WatchedEpisodeEntry[] = episodeNumbers.map((epNum) => ({
-            mediaId: media.id,
-            seasonNumber,
-            episodeNumber: epNum,
-            watchedAt: now,
-          }));
-          return [...filtered, ...added];
-        }
-        return filtered;
-      };
+      try {
+        const {
+          isAuthenticated: isAuthNow,
+          authUser: userNow,
+          cloudWatchedEpisodes: cloudEpsNow,
+          activeWatchedEpisodes: activeEpsNow,
+        } = runtimeStateRef.current;
 
-      const nextEpisodes = updateList(activeWatchedEpisodes);
-      const newCountForShow = nextEpisodes.filter((e) => e.mediaId === media.id).length;
-
-      setLocalWatchedEpisodes((prev) => updateList(prev));
-
-      if (isAuthenticated && authUser) {
-        const previousCloud = [...cloudWatchedEpisodes];
-        setCloudWatchedEpisodes((prev) => updateList(prev));
-
-        if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          enqueueOfflineMutation({
-            dedupeKey: `${authUser.id}:season:${media.id}:${seasonNumber}`,
-            userId: authUser.id,
-            type: 'SET_SEASON_EPISODES',
-            mediaId: media.id,
-            seasonNumber,
-            episodeNumbers,
-            watched,
-          });
-        } else {
-          const { error, migrationNeeded: mig } = await setSeasonEpisodesWatchedInDb(
-            authUser.id,
-            media.id,
-            seasonNumber,
-            episodeNumbers,
-            watched
+        const epSet = new Set(episodeNumbers);
+        const updateList = (prev: WatchedEpisodeEntry[]) => {
+          const filtered = prev.filter(
+            (e) =>
+              !(
+                e.mediaId === media.id &&
+                e.seasonNumber === seasonNumber &&
+                epSet.has(e.episodeNumber)
+              )
           );
-          if (mig) {
-            setEpisodesTableReady(false);
-            setMigrationNeeded(true);
-          } else if (error) {
-            if (isNetworkOfflineError(error)) {
-              enqueueOfflineMutation({
-                dedupeKey: `${authUser.id}:season:${media.id}:${seasonNumber}`,
-                userId: authUser.id,
-                type: 'SET_SEASON_EPISODES',
-                mediaId: media.id,
-                seasonNumber,
-                episodeNumbers,
-                watched,
-              });
-            } else {
-              setCloudError(error);
-              setCloudWatchedEpisodes(previousCloud);
-              return;
+          if (watched) {
+            const now = new Date().toISOString();
+            const added: WatchedEpisodeEntry[] = episodeNumbers.map((epNum) => ({
+              mediaId: media.id,
+              seasonNumber,
+              episodeNumber: epNum,
+              watchedAt: now,
+            }));
+            return [...filtered, ...added];
+          }
+          return filtered;
+        };
+
+        const nextEpisodes = updateList(activeEpsNow);
+        const newCountForShow = nextEpisodes.filter((e) => e.mediaId === media.id).length;
+
+        setLocalWatchedEpisodes((prev) => updateList(prev));
+
+        if (isAuthNow && userNow) {
+          const previousCloud = [...cloudEpsNow];
+          setCloudWatchedEpisodes((prev) => updateList(prev));
+
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            enqueueOfflineMutation({
+              dedupeKey: `${userNow.id}:season:${media.id}:${seasonNumber}`,
+              userId: userNow.id,
+              type: 'SET_SEASON_EPISODES',
+              mediaId: media.id,
+              seasonNumber,
+              episodeNumbers,
+              watched,
+            });
+          } else {
+            const { error, migrationNeeded: mig } = await setSeasonEpisodesWatchedInDb(
+              userNow.id,
+              media.id,
+              seasonNumber,
+              episodeNumbers,
+              watched
+            );
+            if (mig) {
+              setEpisodesTableReady(false);
+              setMigrationNeeded(true);
+            } else if (error) {
+              if (isNetworkOfflineError(error)) {
+                enqueueOfflineMutation({
+                  dedupeKey: `${userNow.id}:season:${media.id}:${seasonNumber}`,
+                  userId: userNow.id,
+                  type: 'SET_SEASON_EPISODES',
+                  mediaId: media.id,
+                  seasonNumber,
+                  episodeNumbers,
+                  watched,
+                });
+              } else {
+                setCloudError(error);
+                setCloudWatchedEpisodes(previousCloud);
+                return;
+              }
             }
           }
         }
+
+        await syncTvStatusAfterEpisodeChange(media, newCountForShow, totalKnownEpisodes);
+      } finally {
+        inFlightChecklistOps.current.delete(opKey);
       }
+    },
+    [syncTvStatusAfterEpisodeChange]
+  );
 
-      await syncTvStatusAfterEpisodeChange(media, newCountForShow, totalKnownEpisodes);
-    } finally {
-      inFlightChecklistOps.current.delete(opKey);
-    }
-  };
+  const handleDeleteHistoryEntry = useCallback(async (mediaId: string) => {
+    const {
+      isAuthenticated: isAuthNow,
+      authUser: userNow,
+      watchHistory: historyNow,
+    } = runtimeStateRef.current;
 
-  const handleDeleteHistoryEntry = async (mediaId: string) => {
-    if (!isAuthenticated || !authUser) {
+    if (!isAuthNow || !userNow) {
       setLocalWatchlist((prev) =>
         prev.map((item) =>
           item.mediaId === mediaId ? { ...item, status: 'plan_to_watch' } : item
@@ -1513,25 +1607,25 @@ export default function App() {
       return;
     }
 
-    const prevHistory = [...watchHistory];
+    const prevHistory = [...historyNow];
     setWatchHistory((prev) => prev.filter((h) => h.mediaId !== mediaId));
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueueOfflineMutation({
-        dedupeKey: `${authUser.id}:history:${mediaId}`,
-        userId: authUser.id,
+        dedupeKey: `${userNow.id}:history:${mediaId}`,
+        userId: userNow.id,
         type: 'DELETE_HISTORY',
         mediaId,
       });
       return;
     }
 
-    const { error } = await deleteWatchHistoryItem(authUser.id, mediaId);
+    const { error } = await deleteWatchHistoryItem(userNow.id, mediaId);
     if (error) {
       if (isNetworkOfflineError(error)) {
         enqueueOfflineMutation({
-          dedupeKey: `${authUser.id}:history:${mediaId}`,
-          userId: authUser.id,
+          dedupeKey: `${userNow.id}:history:${mediaId}`,
+          userId: userNow.id,
           type: 'DELETE_HISTORY',
           mediaId,
         });
@@ -1540,97 +1634,121 @@ export default function App() {
         setWatchHistory(prevHistory);
       }
     }
-  };
+  }, []);
 
-  const handleUpdateProfile = async (updates: {
-    displayName: string;
-    username?: string | null;
-    bio?: string;
-    favoriteGenres?: string[];
-  }): Promise<{ error: string | null }> => {
-    if (!authUser) {
-      return { error: 'You must be signed in to update your profile.' };
-    }
-    const { profile, error } = await updateUserProfile(authUser.id, updates);
-    if (profile) {
+  const handleUpdateProfile = useCallback(
+    async (updates: {
+      displayName: string;
+      username?: string | null;
+      bio?: string;
+      favoriteGenres?: string[];
+    }): Promise<{ error: string | null }> => {
+      const { authUser: userNow } = runtimeStateRef.current;
+      if (!userNow) {
+        return { error: 'You must be signed in to update your profile.' };
+      }
+      const { profile, error } = await updateUserProfile(userNow.id, updates);
+      if (profile) {
+        setUserProfile({
+          ...profile,
+          email: userNow.email,
+        });
+      }
+      return { error };
+    },
+    []
+  );
+
+  const handleUploadAvatar = useCallback(
+    async (
+      fileBlob: Blob,
+      mimeType: string
+    ): Promise<{ error: string | null; bucketSetupNeeded?: boolean }> => {
+      const {
+        authUser: userNow,
+        isAuthenticated: isAuthNow,
+        userProfile: profileNow,
+      } = runtimeStateRef.current;
+      if (!userNow || !isAuthNow) {
+        return { error: 'You must be signed in to upload a profile picture.' };
+      }
+      const { profile, error, bucketSetupNeeded } = await uploadUserAvatar({
+        fileBlob,
+        mimeType,
+        previousAvatarUrl: profileNow?.avatarUrl || null,
+      });
+      if (error || !profile) {
+        return {
+          error: error || 'Failed to upload profile picture.',
+          bucketSetupNeeded,
+        };
+      }
       setUserProfile({
         ...profile,
-        email: authUser.email,
+        email: userNow.email,
       });
-    }
-    return { error };
-  };
+      return { error: null };
+    },
+    []
+  );
 
-  const handleUploadAvatar = async (
-    fileBlob: Blob,
-    mimeType: string
-  ): Promise<{ error: string | null; bucketSetupNeeded?: boolean }> => {
-    if (!authUser || !isAuthenticated) {
-      return { error: 'You must be signed in to upload a profile picture.' };
-    }
-    const { profile, error, bucketSetupNeeded } = await uploadUserAvatar({
-      fileBlob,
-      mimeType,
-      previousAvatarUrl: userProfile?.avatarUrl || null,
-    });
-    if (error || !profile) {
-      return {
-        error: error || 'Failed to upload profile picture.',
-        bucketSetupNeeded,
-      };
-    }
-    setUserProfile({
-      ...profile,
-      email: authUser.email,
-    });
-    return { error: null };
-  };
-
-  const handleRemoveAvatar = async (): Promise<{ error: string | null }> => {
-    if (!authUser || !isAuthenticated) {
+  const handleRemoveAvatar = useCallback(async (): Promise<{ error: string | null }> => {
+    const {
+      authUser: userNow,
+      isAuthenticated: isAuthNow,
+      userProfile: profileNow,
+    } = runtimeStateRef.current;
+    if (!userNow || !isAuthNow) {
       return { error: 'You must be signed in to remove your profile picture.' };
     }
-    const { profile, error } = await removeUserAvatar(
-      userProfile?.avatarUrl || null
-    );
+    const { profile, error } = await removeUserAvatar(profileNow?.avatarUrl || null);
     if (error) {
       return { error };
     }
     if (profile) {
       setUserProfile({
         ...profile,
-        email: authUser.email,
+        email: userNow.email,
         avatarUrl: null,
       });
     } else {
       setUserProfile((prev) => (prev ? { ...prev, avatarUrl: null } : null));
     }
     return { error: null };
-  };
+  }, []);
 
-  // Local watchlist items not yet in cloud watchlist
-  const pendingLocalItems = isAuthenticated
-    ? localWatchlist
-        .filter((localItem) => !cloudWatchlist.some((c) => c.mediaId === localItem.mediaId))
-        .map((localItem) => ({
+  // Local watchlist items not yet in cloud watchlist (memoized with O(1) Set & Map lookup)
+  const pendingLocalItems = useMemo(() => {
+    if (!isAuthenticated || localWatchlist.length === 0) return [];
+    const cloudIds = new Set<string>();
+    for (const c of cloudWatchlist) {
+      cloudIds.add(c.mediaId);
+    }
+    const result: WatchlistEntry[] = [];
+    for (const localItem of localWatchlist) {
+      if (!cloudIds.has(localItem.mediaId)) {
+        result.push({
           ...localItem,
-          mediaSnapshot:
-            localItem.mediaSnapshot || knownMedia.find((m) => m.id === localItem.mediaId),
-        }))
-    : [];
+          mediaSnapshot: localItem.mediaSnapshot || knownMediaById.get(localItem.mediaId),
+        });
+      }
+    }
+    return result;
+  }, [isAuthenticated, localWatchlist, cloudWatchlist, knownMediaById]);
 
-  const handleImportLocalWatchlist = async () => {
-    if (!authUser || pendingLocalItems.length === 0) return;
+  const handleImportLocalWatchlist = useCallback(async () => {
+    const { authUser: userNow, localWatchedEpisodes: localEpsNow } = runtimeStateRef.current;
+    if (!userNow || pendingLocalItems.length === 0) return;
     setIsCloudLoading(true);
     setCloudError(null);
-    const { items, error } = await batchImportLocalWatchlist(authUser.id, pendingLocalItems);
+    const { items, error } = await batchImportLocalWatchlist(userNow.id, pendingLocalItems);
     if (error) {
       setCloudError(error);
     } else if (items.length > 0) {
       // Also import any completed local items into watch_history
       const completedLocal = pendingLocalItems.filter((i) => i.status === 'completed');
       for (const comp of completedLocal) {
-        await upsertWatchHistoryItem(authUser.id, {
+        await upsertWatchHistoryItem(userNow.id, {
           mediaId: comp.mediaId,
           media: comp.mediaSnapshot,
           watchedAt: comp.addedAt,
@@ -1639,13 +1757,13 @@ export default function App() {
         });
       }
       // Also import any local watched episodes
-      if (localWatchedEpisodes.length > 0) {
-        await batchImportLocalWatchedEpisodes(authUser.id, localWatchedEpisodes);
+      if (localEpsNow.length > 0) {
+        await batchImportLocalWatchedEpisodes(userNow.id, localEpsNow);
       }
-      await loadCloudUserData(authUser);
+      await loadCloudUserData(userNow);
     }
     setIsCloudLoading(false);
-  };
+  }, [pendingLocalItems, loadCloudUserData]);
 
   const handleExploreMood = useCallback((moodId: string) => {
     setDiscoverInitialMood(moodId);
@@ -1707,6 +1825,96 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigateToTab]);
 
+  const handleNavigateDiscover = useCallback(() => {
+    setCurrentTab('discover');
+  }, []);
+
+  const handleOpenImportCompleted = useCallback(() => {
+    setIsImportCompletedModalOpen(true);
+  }, []);
+
+  const handleOpenChangePassword = useCallback(() => {
+    setIsChangePasswordModalOpen(true);
+  }, []);
+
+  const handleClearInitialEstimatorMedia = useCallback(() => {
+    setEstimatorInitialMedia(null);
+    setEstimatorInitialSeason(undefined);
+  }, []);
+
+  const handleRetryCloudData = useCallback(() => {
+    const { authUser: userNow } = runtimeStateRef.current;
+    if (userNow) {
+      void loadCloudUserData(userNow);
+    }
+  }, [loadCloudUserData]);
+
+  const handleManualSync = useCallback(() => {
+    const { authUser: userNow } = runtimeStateRef.current;
+    if (userNow) {
+      void flushOfflineSyncQueue(userNow.id);
+    }
+  }, []);
+
+  const handleToggleNotifications = useCallback(() => {
+    setNotificationsOpen((prev) => !prev);
+  }, []);
+
+  const handleOpenAdminTab = useCallback(() => {
+    navigateToTab('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigateToTab]);
+
+  const upcomingNotifications = useMemo(() => {
+    return knownMedia
+      .filter((m) => m.year >= 2024 && (m.backdropUrl || m.posterUrl))
+      .sort((a, b) => b.year - a.year || b.rating - a.rating)
+      .slice(0, 6);
+  }, [knownMedia]);
+
+  const sidebarContinueWatching = useMemo<SidebarContinueItem[]>(() => {
+    const seen = new Set<string>();
+    const list: SidebarContinueItem[] = [];
+
+    for (const w of activeWatchlist) {
+      if (w.status !== 'watching') continue;
+      const media = knownMediaById.get(w.mediaId) || w.mediaSnapshot;
+      if (!media || seen.has(media.id)) continue;
+      seen.add(media.id);
+      const watchedCount = getWatchedEpisodesCount(media.id);
+      const totalEps = media.totalEpisodes || 0;
+      const progressLabel =
+        media.type === 'tv' && watchedCount > 0
+          ? totalEps > 0
+            ? `EP ${watchedCount} / ${totalEps}`
+            : `EP ${watchedCount} watched`
+          : 'Watching';
+      list.push({ media, progressLabel });
+    }
+
+    for (const ep of activeWatchedEpisodes) {
+      if (seen.has(ep.mediaId)) continue;
+      const st = getWatchlistStatus(ep.mediaId);
+      if (st === 'completed' || st === 'dropped') continue;
+      const media = knownMediaById.get(ep.mediaId);
+      if (!media) continue;
+      seen.add(media.id);
+      const watchedCount = getWatchedEpisodesCount(media.id);
+      const totalEps = media.totalEpisodes || 0;
+      const progressLabel =
+        totalEps > 0 ? `EP ${watchedCount} / ${totalEps}` : `EP ${watchedCount} watched`;
+      list.push({ media, progressLabel });
+    }
+
+    return list.slice(0, 4);
+  }, [
+    activeWatchlist,
+    activeWatchedEpisodes,
+    knownMediaById,
+    getWatchedEpisodesCount,
+    getWatchlistStatus,
+  ]);
+
   const selectedWatchlistEntry = selectedMedia
     ? activeWatchlist.find((item) => item.mediaId === selectedMedia.id)
     : undefined;
@@ -1723,7 +1931,7 @@ export default function App() {
         : localWatchlist
             .filter((w) => w.status === 'completed')
             .map((w) => {
-              const media = knownMedia.find((m) => m.id === w.mediaId) || w.mediaSnapshot;
+              const media = knownMediaById.get(w.mediaId) || w.mediaSnapshot;
               return {
                 id: `local-${w.mediaId}`,
                 mediaId: w.mediaId,
@@ -1736,7 +1944,7 @@ export default function App() {
                 mediaSnapshot: media,
               };
             }),
-    [isAuthenticated, watchHistory, localWatchlist, knownMedia]
+    [isAuthenticated, watchHistory, localWatchlist, knownMediaById]
   );
 
   // Proactively warm watchlist & watch history poster assets in Service Worker CacheStorage
@@ -1749,26 +1957,26 @@ export default function App() {
   }, [activeWatchlist, effectiveWatchHistory, knownMedia]);
 
   const viewFallback = (
-    <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
-      <Loader2 className="w-6 h-6 text-amber-400 animate-spin" />
+    <div className="py-24 flex flex-col items-center justify-center gap-3 text-[#6B7280]">
+      <Loader2 className="w-6 h-6 text-[#E11D2E] animate-spin" />
       <span className="text-xs font-medium">Loading view…</span>
     </div>
   );
 
-  // 1. While checking persisted Supabase session on launch, show branded dark-cinema splash loader
+  // 1. While checking persisted Supabase session on launch, show branded light splash loader
   if (isAuthInitializing) {
     return (
-      <div className="min-h-screen bg-[#0A0D12] text-slate-100 flex flex-col items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
+      <div className="min-h-screen cm-light-canvas text-[#111827] flex flex-col items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 shadow-xl shadow-amber-500/20">
-            <Film className="w-7 h-7 stroke-[2.5]" />
+          <div className="w-14 h-14 rounded-2xl bg-[#E11D2E] flex items-center justify-center text-white shadow-xl shadow-[#E11D2E]/25">
+            <Film className="w-7 h-7 stroke-[2.2]" />
           </div>
           <div className="text-center space-y-1.5">
-            <div className="font-['Plus_Jakarta_Sans'] text-2xl font-extrabold tracking-tight text-white">
-              Cine<span className="text-amber-400">Max</span>
+            <div className="font-['Outfit'] text-2xl font-extrabold tracking-[0.06em] uppercase text-[#E11D2E]">
+              CineMax
             </div>
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+            <div className="flex items-center justify-center gap-2 text-xs text-[#6B7280]">
+              <Loader2 className="w-3.5 h-3.5 text-[#E11D2E] animate-spin" />
               <span>Restoring your session…</span>
             </div>
           </div>
@@ -1852,60 +2060,88 @@ export default function App() {
   }
 
   return (
-    <div className="cm-min-h-dvh bg-[#0A0D12] text-slate-100 flex flex-col font-['Plus_Jakarta_Sans'] pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] md:pb-0">
-      {/* Responsive OTT Navigation */}
-      <Navbar
-        currentTab={currentTab}
-        homeHubMode={homeHubMode}
-        onTabChange={handleNavbarTabChange}
-        watchlistCount={activeWatchlist.length}
-        onOpenSurprise={handleOpenSurprise}
-        onQuickSearchClick={handleQuickSearchClick}
-        isAuthenticated={isAuthenticated}
-        isAdmin={showAdminTab}
-        userProfile={userProfile}
-        userEmail={authUser?.email}
-        onOpenAuthModal={handleOpenAuthModal}
-        onSignOut={handleSignOut}
-      />
+    <div className="cm-min-h-dvh cm-light-canvas text-[#111827] font-['Plus_Jakarta_Sans'] overflow-x-clip lg:px-5 lg:py-5 pb-[calc(env(safe-area-inset-bottom,0px)+5.2rem)] lg:pb-5">
+      {/* Main Crisp White Rounded Application Shell */}
+      <div className="w-full max-w-[1520px] mx-auto cm-light-shell lg:rounded-[30px] overflow-x-clip flex flex-col lg:flex-row lg:p-4 lg:gap-4 min-h-dvh lg:min-h-[calc(100dvh-2.5rem)]">
+        {/* Desktop Left White Vertical Sidebar (Branding, Primary Links, Tools, Continue Watching) */}
+        <DesktopSidebar
+          currentTab={currentTab}
+          onTabChange={handleNavbarTabChange}
+          watchlistCount={activeWatchlist.length}
+          continueWatchingItems={sidebarContinueWatching}
+          onSelectMedia={handleSelectMedia}
+          isAdmin={showAdminTab}
+          notificationCount={upcomingNotifications.length}
+          isNotificationsOpen={notificationsOpen}
+          onOpenSurprise={handleOpenSurprise}
+          onOpenEstimator={handleOpenEstimatorFromDiscover}
+          onOpenImportCompleted={handleOpenImportCompleted}
+          onToggleNotifications={handleToggleNotifications}
+          onOpenAdmin={handleOpenAdminTab}
+        />
 
-      {/* Subtle Offline Mode & Cloud Sync Status Banner */}
-      <OfflineStatusBanner
-        userId={authUser?.id}
-        watchlistCount={activeWatchlist.length}
-        onManualSync={() => {
-          if (authUser) {
-            void flushOfflineSyncQueue(authUser.id);
-          }
-        }}
-      />
-
-      {/* Main View Area (1440px Fluid OTT Container with Consistent Mobile Gutters) */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-8 pt-3.5 sm:pt-6">
-        {currentTab === 'home' && (
-          <HomeView
-            initialItems={MEDIA_ITEMS}
-            allMedia={knownMedia}
-            hubMode={homeHubMode}
-            watchlist={activeWatchlist}
-            watchedEpisodes={activeWatchedEpisodes}
-            watchHistory={effectiveWatchHistory}
-            userProfile={userProfile}
-            isInWatchlist={isInWatchlist}
-            getWatchlistStatus={getWatchlistStatus}
-            onToggleWatchlist={handleToggleWatchlist}
-            onUpdateStatus={handleUpdateStatus}
-            onRemoveFromWatchlist={handleRemoveFromWatchlist}
-            getWatchedEpisodesCount={getWatchedEpisodesCount}
-            onSelectMedia={handleSelectMedia}
-            onPlayTrailer={handlePlayTrailer}
-            onExploreMood={handleExploreMood}
-            onExploreCategory={handleExploreCategory}
+        {/* Right Primary Column: Horizontal Top Bar + Banner + Views + Footer */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* Responsive Horizontal Top Bar & Mobile Navigation */}
+          <Navbar
+            currentTab={currentTab}
+            homeHubMode={homeHubMode}
+            activeGenre={currentTab === 'discover' ? discoverInitialGenre : undefined}
+            onTabChange={handleNavbarTabChange}
             onExploreGenre={handleExploreGenre}
-            onNavigateTab={navigateToTab}
-            onRegisterMedia={handleRegisterMedia}
+            watchlistCount={activeWatchlist.length}
+            onOpenSurprise={handleOpenSurprise}
+            onQuickSearchClick={handleQuickSearchClick}
+            onOpenImportCompleted={handleOpenImportCompleted}
+            onSelectMedia={handleSelectMedia}
+            upcomingNotifications={upcomingNotifications}
+            userId={authUser?.id}
+            onManualSync={handleManualSync}
+            isAuthenticated={isAuthenticated}
+            isAdmin={showAdminTab}
+            userProfile={userProfile}
+            userEmail={authUser?.email}
+            onOpenAuthModal={handleOpenAuthModal}
+            onOpenChangePassword={handleOpenChangePassword}
+            onSignOut={handleSignOut}
+            notificationsOpen={notificationsOpen}
+            onSetNotificationsOpen={setNotificationsOpen}
+            continueWatchingItems={sidebarContinueWatching}
           />
-        )}
+
+          {/* Subtle Offline Mode & Cloud Sync Status Banner */}
+          <OfflineStatusBanner
+            userId={authUser?.id}
+            watchlistCount={activeWatchlist.length}
+            onManualSync={handleManualSync}
+          />
+
+          {/* Main View Area */}
+          <main className="flex-1 w-full px-3 min-[380px]:px-4 sm:px-6 pt-3 sm:pt-3.5">
+            {currentTab === 'home' && (
+              <HomeView
+                initialItems={MEDIA_ITEMS}
+                allMedia={knownMedia}
+                hubMode={homeHubMode}
+                watchlist={activeWatchlist}
+                watchedEpisodes={activeWatchedEpisodes}
+                watchHistory={effectiveWatchHistory}
+                userProfile={userProfile}
+                isInWatchlist={isInWatchlist}
+                getWatchlistStatus={getWatchlistStatus}
+                onToggleWatchlist={handleToggleWatchlist}
+                onUpdateStatus={handleUpdateStatus}
+                onRemoveFromWatchlist={handleRemoveFromWatchlist}
+                getWatchedEpisodesCount={getWatchedEpisodesCount}
+                onSelectMedia={handleSelectMedia}
+                onPlayTrailer={handlePlayTrailer}
+                onExploreMood={handleExploreMood}
+                onExploreCategory={handleExploreCategory}
+                onExploreGenre={handleExploreGenre}
+                onNavigateTab={navigateToTab}
+                onRegisterMedia={handleRegisterMedia}
+              />
+            )}
 
         <Suspense fallback={viewFallback}>
           {currentTab === 'discover' && (
@@ -1932,20 +2168,20 @@ export default function App() {
               allMedia={knownMedia}
               watchedEpisodes={activeWatchedEpisodes}
               onRemoveFromWatchlist={handleRemoveFromWatchlist}
-              onUpdateStatus={(mediaId, status) => handleUpdateStatus(mediaId, status)}
+              onUpdateStatus={handleUpdateStatus}
               onToggleFavourite={handleToggleFavourite}
               onSelectMedia={handleSelectMedia}
-              onNavigateHome={() => setCurrentTab('discover')}
+              onNavigateHome={handleNavigateDiscover}
               isAuthenticated={isAuthenticated}
               isLoading={isCloudLoading}
               error={cloudError}
               schemaMissing={schemaMissing}
               migrationNeeded={migrationNeeded}
-              onRetry={authUser ? () => loadCloudUserData(authUser) : undefined}
+              onRetry={authUser ? handleRetryCloudData : undefined}
               onOpenAuthModal={handleOpenAuthModal}
               pendingLocalCount={pendingLocalItems.length}
               onImportLocalWatchlist={handleImportLocalWatchlist}
-              onOpenImportCompleted={() => setIsImportCompletedModalOpen(true)}
+              onOpenImportCompleted={handleOpenImportCompleted}
             />
           )}
 
@@ -1954,10 +2190,7 @@ export default function App() {
               allMedia={knownMedia}
               initialMedia={estimatorInitialMedia}
               initialSeasonNumber={estimatorInitialSeason}
-              onClearInitialMedia={() => {
-                setEstimatorInitialMedia(null);
-                setEstimatorInitialSeason(undefined);
-              }}
+              onClearInitialMedia={handleClearInitialEstimatorMedia}
               onSelectMediaDetail={handleSelectMedia}
               onRegisterMedia={handleRegisterMedia}
             />
@@ -1973,15 +2206,15 @@ export default function App() {
               isLoading={isCloudLoading}
               error={cloudError}
               schemaMissing={schemaMissing}
-              onRetry={authUser ? () => loadCloudUserData(authUser) : undefined}
+              onRetry={authUser ? handleRetryCloudData : undefined}
               onOpenAuthModal={handleOpenAuthModal}
-              onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+              onOpenChangePassword={handleOpenChangePassword}
               onSignOut={handleSignOut}
               onUpdateProfile={handleUpdateProfile}
               onUploadAvatar={handleUploadAvatar}
               onRemoveAvatar={handleRemoveAvatar}
               onDeleteHistoryEntry={handleDeleteHistoryEntry}
-              onOpenImportCompleted={() => setIsImportCompletedModalOpen(true)}
+              onOpenImportCompleted={handleOpenImportCompleted}
               allMedia={knownMedia}
               onSelectMedia={handleSelectMedia}
               onNavigateTab={navigateToTab}
@@ -2202,85 +2435,87 @@ export default function App() {
         </AnimatePresence>
       </Suspense>
 
-      {/* Clean OTT Footer */}
-      <footer className="border-t border-white/[0.06] bg-[#07090E] mt-auto">
-        <div className="max-w-[1440px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2 text-center sm:text-left">
-            <div className="w-5 h-5 rounded bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <Film className="w-3 h-3 stroke-[2.5]" />
+          {/* Clean Light Footer */}
+          <footer className="border-t border-[#E5E7EB] mt-auto">
+            <div className="px-4 sm:px-6 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280]">
+              <div className="flex items-center gap-2 text-center sm:text-left">
+                <div className="w-5 h-5 rounded-md bg-[#E11D2E] text-white flex items-center justify-center shrink-0">
+                  <Film className="w-3 h-3 stroke-[2.2]" />
+                </div>
+                <span className="font-['Outfit'] font-bold text-[#111827]">CineMax</span>
+                <span>· Discovery, Checklist &amp; Journal</span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-5">
+                <button
+                  onClick={() => {
+                    navigateToTab('home', 'all');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Home
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('home', 'movies');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Movies
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('home', 'series');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  TV Series
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('discover');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Explore
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('watchlist');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Favorites
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('estimator');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Size Tool
+                </button>
+                <button
+                  onClick={() => setIsSurpriseOpen(true)}
+                  className="py-1 text-[#E11D2E] font-semibold hover:text-[#C81525] transition-colors"
+                >
+                  Surprise Me
+                </button>
+              </div>
+
+              <div className="text-[#9CA3AF] font-mono text-[11px] tabular-nums">
+                © {new Date().getFullYear()} CineMax. All rights reserved.
+              </div>
             </div>
-            <span className="font-['Plus_Jakarta_Sans'] font-bold text-slate-300">CineMax</span>
-            <span>· Cinema &amp; Television Discovery</span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-6">
-            <button
-              onClick={() => {
-                navigateToTab('home', 'all');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="py-1 hover:text-slate-300 transition-colors"
-            >
-              Home
-            </button>
-            <button
-              onClick={() => {
-                navigateToTab('home', 'movies');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="py-1 hover:text-slate-300 transition-colors"
-            >
-              Movies
-            </button>
-            <button
-              onClick={() => {
-                navigateToTab('home', 'series');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="py-1 hover:text-slate-300 transition-colors"
-            >
-              Series
-            </button>
-            <button
-              onClick={() => {
-                navigateToTab('discover');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="py-1 hover:text-slate-300 transition-colors"
-            >
-              Discover
-            </button>
-            <button
-              onClick={() => {
-                navigateToTab('watchlist');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="py-1 hover:text-slate-300 transition-colors"
-            >
-              Watchlist
-            </button>
-            <button
-              onClick={() => {
-                navigateToTab('estimator');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="py-1 hover:text-slate-300 transition-colors"
-            >
-              Quality &amp; File Size
-            </button>
-            <button
-              onClick={() => setIsSurpriseOpen(true)}
-              className="py-1 text-amber-400 hover:text-amber-300 transition-colors"
-            >
-              Surprise Me
-            </button>
-          </div>
-
-          <div className="text-slate-600 font-mono text-[11px]">
-            © {new Date().getFullYear()} CineMax. All rights reserved.
-          </div>
+          </footer>
         </div>
-      </footer>
+      </div>
     </div>
   );
 }

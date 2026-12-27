@@ -643,40 +643,40 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
   return (
     <div className="pt-24 sm:pt-28 pb-16 max-w-[1440px] mx-auto px-4 sm:px-8 space-y-8">
       {/* Studio Header & Disclaimer Banner */}
-      <div className="relative rounded-2xl bg-gradient-to-br from-[#12141f] via-[#0d0e15] to-[#090a0f] border border-white/10 p-6 sm:p-8 overflow-hidden shadow-2xl">
+      <div className="relative rounded-2xl bg-gradient-to-br from-white via-[#F9FAFB] to-[#F5F6F8] border border-[#E5E7EB] p-6 sm:p-8 overflow-hidden shadow-2xl">
         <div
-          className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"
+          className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#E11D2E]/[0.08] blur-3xl pointer-events-none"
           aria-hidden="true"
         />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-amber-400">
+            <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#E11D2E]">
               <HardDrive className="w-3.5 h-3.5" />
               <span>CineMax Technical Utility · Storage & Bandwidth Calculator</span>
             </div>
-            <h1 className="font-['Outfit'] text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="font-['Outfit'] text-2xl sm:text-4xl font-extrabold text-[#111827] tracking-tight">
               Quality &amp; File Size Estimator
             </h1>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#374151] leading-relaxed">
               Calculate realistic storage requirements and bitrate footprints across{' '}
-              <span className="text-white font-medium">480p to 4K UHD Blu-ray Remuxes</span>,
-              modern codecs (<span className="font-mono text-amber-300">AVC, HEVC, AV1</span>),
+              <span className="text-[#111827] font-medium">480p to 4K UHD Blu-ray Remuxes</span>,
+              modern codecs (<span className="font-mono text-[#C81827]">AVC, HEVC, AV1</span>),
               and surround audio formats using real runtime metadata.
             </p>
           </div>
 
           {/* Disclaimer Pill Box */}
-          <div className="lg:max-w-sm shrink-0 rounded-xl bg-amber-500/[0.07] border border-amber-500/25 p-4 text-xs text-slate-300 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-amber-300 font-semibold">
+          <div className="lg:max-w-sm shrink-0 rounded-xl bg-[#E11D2E]/[0.08] border border-[#E11D2E]/25 p-4 text-xs text-[#374151] space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[#C81827] font-semibold">
               <Info className="w-4 h-4 shrink-0" />
               <span>Bitrate-Based Estimation Notice</span>
             </div>
-            <p className="text-slate-400 leading-relaxed">
+            <p className="text-[#6B7280] leading-relaxed">
               Results are calculated estimates (
-              <span className="font-mono text-slate-200">
+              <span className="font-mono text-[#1F2937]">
                 Mbps × seconds ÷ 8,000
               </span>
-              , decimal <span className="font-mono text-slate-200">1 GB = 1,000 MB</span>
+              , decimal <span className="font-mono text-[#1F2937]">1 GB = 1,000 MB</span>
               ), not guarantees of an exact release file size.
             </p>
           </div>
@@ -684,14 +684,14 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
       </div>
 
       {/* Title Search & Catalogue Prefill Bar */}
-      <div className="rounded-2xl bg-[#0d0e14] border border-white/10 p-5 sm:p-6 space-y-4">
+      <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400" />
+            <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#E11D2E]" />
               <span>Prefill Runtime from CineMax / TMDB Catalogue (Optional)</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#6B7280] mt-0.5">
               Search any movie or TV series to automatically populate runtime, season count, and episode durations—or enter durations manually below.
             </p>
           </div>
@@ -703,7 +703,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 setMissingRuntimeWarning(null);
                 setRuntimeSourceNote('Manual runtime entry active.');
               }}
-              className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg transition-colors"
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs text-[#6B7280] hover:text-[#111827] bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#E5E7EB] px-3 py-1.5 rounded-lg transition-colors"
             >
               <X className="w-3.5 h-3.5" />
               <span>Unlink Title</span>
@@ -718,7 +718,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
             className="relative lg:col-span-7"
           >
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#6B7280] absolute left-3.5 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -729,16 +729,16 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 }}
                 placeholder="Search movie or TV series to prefill runtime (e.g. Dune, Oppenheimer, Severance, Arcane)..."
                 aria-label="Search title to prefill runtime"
-                className="w-full pl-10 pr-10 py-2.5 bg-black/50 border border-white/15 rounded-xl text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400 transition-colors"
+                className="w-full pl-10 pr-10 py-2.5 bg-[#F3F4F6] border border-[#D1D5DB] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#E11D2E] transition-colors"
               />
               {isSearching && (
-                <Loader2 className="w-4 h-4 text-amber-400 animate-spin absolute right-3.5" />
+                <Loader2 className="w-4 h-4 text-[#E11D2E] animate-spin absolute right-3.5" />
               )}
               {!isSearching && searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 text-slate-400 hover:text-white"
+                  className="absolute right-3 text-[#6B7280] hover:text-[#111827]"
                   aria-label="Clear search query"
                 >
                   <X className="w-4 h-4" />
@@ -748,24 +748,24 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
             {/* Dropdown Results */}
             {isSearchDropdownOpen && searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-2 z-30 bg-[#12141e] border border-white/15 rounded-xl shadow-2xl max-h-80 overflow-y-auto divide-y divide-white/5">
+              <div className="absolute left-0 right-0 top-full mt-2 z-30 bg-white border border-[#D1D5DB] rounded-xl shadow-2xl max-h-80 overflow-y-auto divide-y divide-[#F3F4F6]">
                 {searchResults.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectTitle(item)}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-white/5 text-left transition-colors"
+                    className="w-full flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#F3F4F6] text-left transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-12 rounded overflow-hidden shrink-0 border border-white/10">
+                      <div className="w-8 h-12 rounded overflow-hidden shrink-0 border border-[#E5E7EB]">
                         <MediaPoster media={item} aspect="poster" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-white truncate">
+                        <div className="text-sm font-semibold text-[#111827] truncate">
                           {item.title}
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-                          <span className="uppercase text-[10px] text-amber-400">
+                        <div className="flex items-center gap-2 text-xs text-[#6B7280] font-mono">
+                          <span className="uppercase text-[10px] text-[#E11D2E]">
                             {item.type === 'movie' ? 'Movie' : 'TV Series'}
                           </span>
                           <span>·</span>
@@ -773,13 +773,13 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                           {item.runtime && (
                             <>
                               <span>·</span>
-                              <span className="text-slate-300">{item.runtime}</span>
+                              <span className="text-[#374151]">{item.runtime}</span>
                             </>
                           )}
                           {item.type === 'tv' && item.seasons && (
                             <>
                               <span>·</span>
-                              <span className="text-slate-300">
+                              <span className="text-[#374151]">
                                 {item.seasons} {item.seasons === 1 ? 'Season' : 'Seasons'}
                               </span>
                             </>
@@ -787,7 +787,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                         </div>
                       </div>
                     </div>
-                    <span className="text-xs font-semibold text-amber-400 shrink-0">
+                    <span className="text-xs font-semibold text-[#E11D2E] shrink-0">
                       Prefill →
                     </span>
                   </button>
@@ -798,7 +798,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
           {/* Quick-Select Chips */}
           <div className="lg:col-span-5 flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 mr-1">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#6B7280] mr-1">
               Quick Prefill:
             </span>
             {quickPickItems.map((item) => {
@@ -810,8 +810,8 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                   onClick={() => handleSelectTitle(item)}
                   className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
                     isSelected
-                      ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
-                      : 'bg-white/[0.04] hover:bg-white/10 text-slate-300 border-white/10'
+                      ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold'
+                      : 'bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] border-[#E5E7EB]'
                   }`}
                 >
                   {item.title}
@@ -823,25 +823,25 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
         {/* Linked Title Card Banner */}
         {selectedMedia && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-white/10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[#E5E7EB]">
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/15">
+              <div className="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-[#D1D5DB]">
                 <MediaPoster media={selectedMedia} aspect="poster" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#E11D2E]/12 text-[#C81827] border border-[#E11D2E]/25">
                     {selectedMedia.type === 'movie' ? 'Linked Movie' : 'Linked TV Series'}
                   </span>
-                  <span className="text-xs font-mono text-slate-400">
+                  <span className="text-xs font-mono text-[#6B7280]">
                     {selectedMedia.year} · ★ {selectedMedia.rating.toFixed(1)}
                   </span>
                 </div>
-                <h3 className="font-['Outfit'] text-base sm:text-lg font-bold text-white mt-0.5">
+                <h3 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] mt-0.5">
                   {selectedMedia.title}
                 </h3>
                 {runtimeSourceNote && (
-                  <p className="text-xs text-emerald-400 font-mono mt-0.5">
+                  <p className="text-xs text-emerald-700 font-mono mt-0.5">
                     {runtimeSourceNote}
                   </p>
                 )}
@@ -852,7 +852,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
               <button
                 type="button"
                 onClick={() => onSelectMediaDetail(selectedMedia)}
-                className="self-start sm:self-center inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 py-1.5 rounded-lg transition-colors"
+                className="self-start sm:self-center inline-flex items-center gap-1.5 text-xs font-semibold text-[#C81827] hover:text-[#991B1B] bg-[#E11D2E]/[0.08] hover:bg-[#E11D2E]/15 border border-[#E11D2E]/25 px-3 py-1.5 rounded-lg transition-colors"
               >
                 <span>Open Title Details</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -863,13 +863,13 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
         {/* Warning when metadata runtime is unavailable */}
         {missingRuntimeWarning && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-500/40 p-3.5 flex items-start gap-3 text-xs text-amber-200">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="rounded-xl bg-[#E11D2E]/[0.08] border border-[#E11D2E]/35 p-3.5 flex items-start gap-3 text-xs text-[#B91C1C]">
+            <AlertTriangle className="w-4 h-4 text-[#E11D2E] shrink-0 mt-0.5" />
             <div>
-              <span className="font-semibold text-amber-300 block">
+              <span className="font-semibold text-[#C81827] block">
                 Runtime Metadata Unavailable — Manual Input Required
               </span>
-              <span className="text-amber-200/90">{missingRuntimeWarning}</span>
+              <span className="text-[#991B1B]/90">{missingRuntimeWarning}</span>
             </div>
           </div>
         )}
@@ -880,14 +880,14 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
         {/* LEFT COLUMN: CONFIGURATION INPUTS */}
         <div className="lg:col-span-7 space-y-6">
           {/* STEP 1: CONTENT TYPE & RUNTIME */}
-          <div className="rounded-2xl bg-[#0d0e14] border border-white/10 p-5 sm:p-6 space-y-5">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-400" />
+              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#E11D2E]" />
                 <span>1. Content Scope &amp; Runtime</span>
               </h2>
               {isLoadingTvMeta && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-amber-400">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#E11D2E]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Loading metadata...</span>
                 </span>
@@ -952,22 +952,22 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                     }}
                     className={`flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all ${
                       active
-                        ? 'bg-amber-500/15 border-amber-400 text-white shadow-sm'
-                        : 'bg-black/40 border-white/10 text-slate-300 hover:border-white/25 hover:bg-white/[0.03]'
+                        ? 'bg-[#E11D2E]/10 border-[#E11D2E] text-white shadow-sm'
+                        : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#374151] hover:border-[#9CA3AF] hover:bg-white/[0.03]'
                     }`}
                   >
                     <div
                       className={`p-2 rounded-lg ${
                         active
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-white/5 text-slate-400'
+                          ? 'bg-[#E11D2E] text-white'
+                          : 'bg-[#F3F4F6] text-[#6B7280]'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="text-sm font-bold">{item.label}</div>
-                      <div className="text-[11px] text-slate-400">{item.sub}</div>
+                      <div className="text-[11px] text-[#6B7280]">{item.sub}</div>
                     </div>
                   </button>
                 );
@@ -976,15 +976,15 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
             {/* Optional TV Season / Episode Picker when a TV Series is Linked */}
             {selectedMedia?.type === 'tv' && seasonsList.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#ECEEF2]">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5">
                     Select Series Season
                   </label>
                   <select
                     value={selectedSeason}
                     onChange={(e) => handleSeasonChange(Number(e.target.value))}
-                    className="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-amber-400"
+                    className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-[#E11D2E]"
                   >
                     {seasonsList.map((s) => (
                       <option key={s.seasonNumber} value={s.seasonNumber}>
@@ -996,13 +996,13 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
                 {contentType === 'tv_episode' && seasonEpisodes.length > 0 && (
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5">
                       Select Episode
                     </label>
                     <select
                       value={selectedEpisodeNumber}
                       onChange={(e) => handleEpisodeChange(Number(e.target.value))}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-amber-400"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-[#E11D2E]"
                     >
                       {seasonEpisodes.map((ep) => (
                         <option key={ep.episodeNumber} value={ep.episodeNumber}>
@@ -1022,7 +1022,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="estimator-hours"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5"
                   >
                     Hours
                   </label>
@@ -1038,9 +1038,9 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                         setRuntimeHours(e.target.value);
                         setMissingRuntimeWarning(null);
                       }}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       hr
                     </span>
                   </div>
@@ -1049,7 +1049,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="estimator-minutes"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5"
                   >
                     Minutes
                   </label>
@@ -1065,19 +1065,19 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                         setRuntimeMinutes(e.target.value);
                         setMissingRuntimeWarning(null);
                       }}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       min
                     </span>
                   </div>
                 </div>
 
-                <div className="sm:col-span-4 rounded-xl bg-white/[0.03] border border-white/10 px-4 py-2.5 flex flex-col justify-center">
-                  <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                <div className="sm:col-span-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] px-4 py-2.5 flex flex-col justify-center">
+                  <span className="text-[11px] uppercase tracking-wider text-[#6B7280]">
                     Total Runtime
                   </span>
-                  <span className="text-sm font-mono font-bold text-amber-300 tabular-nums">
+                  <span className="text-sm font-mono font-bold text-[#C81827] tabular-nums">
                     {singleRuntimeTotalMinutes} min ({(singleRuntimeTotalMinutes * 60).toLocaleString()}s)
                   </span>
                 </div>
@@ -1087,7 +1087,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="season-ep-count"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5"
                   >
                     Episode Count
                   </label>
@@ -1100,9 +1100,9 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       step="1"
                       value={seasonEpisodeCount}
                       onChange={(e) => setSeasonEpisodeCount(e.target.value)}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       eps
                     </span>
                   </div>
@@ -1111,7 +1111,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="season-avg-hours"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5"
                   >
                     Avg Ep Hours
                   </label>
@@ -1127,9 +1127,9 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                         setSeasonAvgEpHours(e.target.value);
                         setMissingRuntimeWarning(null);
                       }}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       hr
                     </span>
                   </div>
@@ -1138,7 +1138,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div className="sm:col-span-4">
                   <label
                     htmlFor="season-avg-minutes"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5"
                   >
                     Avg Ep Minutes
                   </label>
@@ -1154,9 +1154,9 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                         setSeasonAvgEpMinutes(e.target.value);
                         setMissingRuntimeWarning(null);
                       }}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       min
                     </span>
                   </div>
@@ -1166,15 +1166,15 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
           </div>
 
           {/* STEP 2: RESOLUTION & SOURCE / RELEASE TYPE */}
-          <div className="rounded-2xl bg-[#0d0e14] border border-white/10 p-5 sm:p-6 space-y-6">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-6">
             {/* Resolution */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                  <Monitor className="w-4 h-4 text-amber-400" />
+                <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] flex items-center gap-2">
+                  <Monitor className="w-4 h-4 text-[#E11D2E]" />
                   <span>2. Resolution</span>
                 </h2>
-                <span className="text-xs font-mono text-slate-400">
+                <span className="text-xs font-mono text-[#6B7280]">
                   {RESOLUTION_OPTIONS.find((r) => r.id === resolution)?.dimensions}
                 </span>
               </div>
@@ -1189,14 +1189,14 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       onClick={() => setResolution(res.id)}
                       className={`py-2.5 px-3 rounded-xl border text-center transition-all ${
                         active
-                          ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/10'
-                          : 'bg-black/40 border-white/10 text-slate-300 hover:border-white/25 hover:text-white'
+                          ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-md shadow-[#E11D2E]/10'
+                          : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#374151] hover:border-[#9CA3AF] hover:text-[#111827]'
                       }`}
                     >
                       <div className="text-xs sm:text-sm font-mono">{res.shortLabel}</div>
                       <div
                         className={`text-[10px] font-mono mt-0.5 ${
-                          active ? 'text-slate-900' : 'text-slate-500'
+                          active ? 'text-white' : 'text-[#6B7280]'
                         }`}
                       >
                         {res.dimensions}
@@ -1208,9 +1208,9 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
             </div>
 
             {/* Source / Release Type */}
-            <div className="space-y-3 pt-4 border-t border-white/5">
-              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Disc className="w-4 h-4 text-amber-400" />
+            <div className="space-y-3 pt-4 border-t border-[#ECEEF2]">
+              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] flex items-center gap-2">
+                <Disc className="w-4 h-4 text-[#E11D2E]" />
                 <span>3. Source / Release Type</span>
               </h2>
 
@@ -1224,19 +1224,19 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       onClick={() => setSourceType(src.id)}
                       className={`p-3.5 rounded-xl border text-left transition-all ${
                         active
-                          ? 'bg-amber-500/15 border-amber-400 text-white'
-                          : 'bg-black/40 border-white/10 text-slate-300 hover:border-white/25'
+                          ? 'bg-[#E11D2E]/10 border-[#E11D2E] text-white'
+                          : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#374151] hover:border-[#9CA3AF]'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold">{src.label}</span>
                         {src.id === 'bluray_remux' && (
-                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
+                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#E11D2E]/12 text-[#C81827]">
                             Lossless Video
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-400 mt-1 leading-snug">
+                      <p className="text-xs text-[#6B7280] mt-1 leading-snug">
                         {src.description}
                       </p>
                     </button>
@@ -1247,11 +1247,11 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
           </div>
 
           {/* STEP 3: VIDEO CODEC & AUDIO FORMAT */}
-          <div className="rounded-2xl bg-[#0d0e14] border border-white/10 p-5 sm:p-6 space-y-6">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-6">
             {/* Video Codec */}
             <div className="space-y-3">
-              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-amber-400" />
+              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-[#E11D2E]" />
                 <span>4. Video Codec</span>
               </h2>
 
@@ -1265,12 +1265,12 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       onClick={() => setVideoCodec(codec.id)}
                       className={`p-3.5 rounded-xl border text-left transition-all ${
                         active
-                          ? 'bg-amber-500/15 border-amber-400 text-white'
-                          : 'bg-black/40 border-white/10 text-slate-300 hover:border-white/25'
+                          ? 'bg-[#E11D2E]/10 border-[#E11D2E] text-white'
+                          : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#374151] hover:border-[#9CA3AF]'
                       }`}
                     >
                       <div className="text-sm font-bold font-mono">{codec.label}</div>
-                      <p className="text-xs text-slate-400 mt-1 leading-snug">
+                      <p className="text-xs text-[#6B7280] mt-1 leading-snug">
                         {codec.efficiencyNote}
                       </p>
                     </button>
@@ -1280,9 +1280,9 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
             </div>
 
             {/* Audio Format */}
-            <div className="space-y-3 pt-4 border-t border-white/5">
-              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Volume2 className="w-4 h-4 text-amber-400" />
+            <div className="space-y-3 pt-4 border-t border-[#ECEEF2]">
+              <h2 className="font-['Outfit'] text-base sm:text-lg font-bold text-[#111827] flex items-center gap-2">
+                <Volume2 className="w-4 h-4 text-[#E11D2E]" />
                 <span>5. Audio Format</span>
               </h2>
 
@@ -1296,17 +1296,17 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       onClick={() => setAudioFormat(aud.id)}
                       className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                         active
-                          ? 'bg-amber-500/15 border-amber-400 text-white'
-                          : 'bg-black/40 border-white/10 text-slate-300 hover:border-white/25'
+                          ? 'bg-[#E11D2E]/10 border-[#E11D2E] text-white'
+                          : 'bg-[#F3F4F6] border-[#E5E7EB] text-[#374151] hover:border-[#9CA3AF]'
                       }`}
                     >
                       <div>
                         <div className="text-xs sm:text-sm font-bold">{aud.label}</div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-[#6B7280] mt-0.5">
                           {aud.channels}
                         </div>
                       </div>
-                      <div className="text-[11px] font-mono text-amber-300/90 mt-2">
+                      <div className="text-[11px] font-mono text-[#C81827]/90 mt-2">
                         {aud.id === 'none'
                           ? '0 kbps'
                           : aud.id === 'custom'
@@ -1320,14 +1320,14 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
             </div>
 
             {/* STEP 4: EDITABLE BITRATE & CONTAINER OVERHEAD FINE-TUNING */}
-            <div className="pt-4 border-t border-white/5 space-y-4">
+            <div className="pt-4 border-t border-[#ECEEF2] space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-amber-400" />
+                  <h3 className="text-sm font-bold text-[#111827] flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[#E11D2E]" />
                     <span>Fine-Tune Bitrates &amp; Container Overhead</span>
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[#6B7280]">
                     Presets populate realistic bitrates automatically, or override any value below for custom calculations.
                   </p>
                 </div>
@@ -1340,7 +1340,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       setVideoBitrateInput(String(currentPresetVideoRange.typical));
                       setIsVideoBitrateManuallyEdited(false);
                     }}
-                    className="text-xs font-mono text-amber-400 hover:text-amber-300 underline self-start sm:self-auto"
+                    className="text-xs font-mono text-[#E11D2E] hover:text-[#C81827] underline self-start sm:self-auto"
                   >
                     Restore preset bitrate ({currentPresetVideoRange.typical} Mbps)
                   </button>
@@ -1352,7 +1352,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div>
                   <label
                     htmlFor="video-bitrate-mbps"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1"
                   >
                     Video Bitrate (Mbps)
                   </label>
@@ -1368,13 +1368,13 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                         setVideoBitrateInput(e.target.value);
                         setIsVideoBitrateManuallyEdited(true);
                       }}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       Mbps
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-400 mt-1">
+                  <div className="text-[11px] font-mono text-[#6B7280] mt-1">
                     Preset range: {currentPresetVideoRange.low} –{' '}
                     {currentPresetVideoRange.high} Mbps
                   </div>
@@ -1384,7 +1384,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div>
                   <label
                     htmlFor="audio-bitrate-kbps"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1"
                   >
                     Audio Bitrate (kbps)
                   </label>
@@ -1403,13 +1403,13 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                           setAudioFormat('custom');
                         }
                       }}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-400 disabled:opacity-40 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] disabled:opacity-40 tabular-nums"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       kbps
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-400 mt-1">
+                  <div className="text-[11px] font-mono text-[#6B7280] mt-1">
                     = {effectiveAudioMbps.toFixed(3)} Mbps
                   </div>
                 </div>
@@ -1418,7 +1418,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 <div>
                   <label
                     htmlFor="container-overhead-pct"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#6B7280] mb-1"
                   >
                     Container Overhead (%)
                   </label>
@@ -1431,13 +1431,13 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       step="0.1"
                       value={overheadPercentInput}
                       onChange={(e) => setOverheadPercentInput(e.target.value)}
-                      className="w-full bg-black/60 border border-white/15 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-400 tabular-nums"
+                      className="w-full bg-black/60 border border-[#D1D5DB] rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white focus:outline-none focus:border-[#E11D2E] tabular-nums"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-500">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#6B7280]">
                       %
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-400 mt-1">
+                  <div className="text-[11px] font-mono text-[#6B7280] mt-1">
                     MKV/MP4 muxing &amp; subtitles
                   </div>
                 </div>
@@ -1448,14 +1448,14 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
         {/* RIGHT COLUMN: LIVE ESTIMATION RESULTS & BREAKDOWN */}
         <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-          <div className="rounded-2xl bg-gradient-to-b from-[#131520] to-[#0d0e14] border border-amber-500/30 p-6 shadow-2xl space-y-6">
+          <div className="rounded-2xl bg-gradient-to-b from-white to-[#F9FAFB] border border-[#E11D2E]/25 p-6 shadow-2xl space-y-6">
             {/* Top Bar: Status + Reset / Copy Actions */}
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#E5E7EB]">
               <div>
-                <span className="text-[11px] font-mono uppercase tracking-widest text-amber-400 block">
+                <span className="text-[11px] font-mono uppercase tracking-widest text-[#E11D2E] block">
                   Estimated Storage Output
                 </span>
-                <h2 className="font-['Outfit'] text-lg font-bold text-white">
+                <h2 className="font-['Outfit'] text-lg font-bold text-[#111827]">
                   {contentType === 'movie'
                     ? 'Feature Film Estimate'
                     : contentType === 'tv_episode'
@@ -1469,7 +1469,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                   type="button"
                   onClick={handleReset}
                   title="Reset all inputs to defaults"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-300 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-xs font-medium text-[#374151] hover:text-[#111827] transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset</span>
@@ -1481,10 +1481,10 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                   onClick={handleCopyResults}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all disabled:opacity-40 ${
                     copyStatus === 'copied'
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                      ? 'bg-emerald-500 text-white border-emerald-400'
                       : copyStatus === 'error'
-                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400'
+                      ? 'bg-rose-500/20 text-rose-700 border-rose-500/40'
+                      : 'bg-[#E11D2E] hover:bg-[#C81827] text-white border-[#E11D2E]'
                   }`}
                 >
                   {copyStatus === 'copied' ? (
@@ -1504,8 +1504,8 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
             {!estimate.isValid ? (
               <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-5 text-center space-y-2">
-                <AlertTriangle className="w-6 h-6 text-rose-400 mx-auto" />
-                <div className="text-sm font-semibold text-white">
+                <AlertTriangle className="w-6 h-6 text-rose-700 mx-auto" />
+                <div className="text-sm font-semibold text-[#111827]">
                   Awaiting Valid Runtime or Bitrate
                 </div>
                 <p className="text-xs text-rose-200/80">
@@ -1515,56 +1515,56 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
             ) : (
               <>
                 {/* Primary Hero File Size Readout */}
-                <div className="rounded-xl bg-black/50 border border-white/10 p-5 space-y-4">
+                <div className="rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] p-5 space-y-4">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                    <span className="text-xs uppercase tracking-wider text-[#6B7280] font-semibold">
                       {contentType === 'tv_season'
                         ? 'Estimated Total Season Size'
                         : 'Estimated Total File Size'}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-400">
+                    <span className="text-[11px] font-mono text-[#6B7280]">
                       Decimal (1 GB = 1,000 MB)
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-baseline gap-3">
-                    <span className="font-mono text-4xl sm:text-5xl font-extrabold text-amber-400 tracking-tight tabular-nums">
+                    <span className="font-mono text-4xl sm:text-5xl font-extrabold text-[#E11D2E] tracking-tight tabular-nums">
                       {formattedTotalStorage.primary}
                     </span>
-                    <span className="font-mono text-sm sm:text-base text-slate-400 tabular-nums">
+                    <span className="font-mono text-sm sm:text-base text-[#6B7280] tabular-nums">
                       ({formattedTotalStorage.secondary})
                     </span>
                   </div>
 
                   {/* Low – Typical – High Range Pill */}
-                  <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-400">
+                  <div className="pt-3 border-t border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span className="text-[#6B7280]">
                       {isCustomVideoMode
                         ? 'Estimated ±12% VBR variance:'
                         : 'Preset Bitrate Range (Low – High):'}
                     </span>
-                    <span className="font-mono font-semibold text-white tabular-nums">
+                    <span className="font-mono font-semibold text-[#111827] tabular-nums">
                       {formattedLowStorage.primary} – {formattedHighStorage.primary}
                     </span>
                   </div>
 
                   {/* Per-Episode Callout when Full TV Season is active */}
                   {contentType === 'tv_season' && (
-                    <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 flex items-center justify-between text-xs">
+                    <div className="rounded-lg bg-[#E11D2E]/[0.08] border border-[#E11D2E]/25 p-3 flex items-center justify-between text-xs">
                       <div>
-                        <span className="text-amber-300 font-semibold block">
+                        <span className="text-[#C81827] font-semibold block">
                           Per-Episode Size ({estimate.episodeCount} Episodes)
                         </span>
-                        <span className="text-slate-400 font-mono text-[11px]">
+                        <span className="text-[#6B7280] font-mono text-[11px]">
                           Range: {estimate.perEpisodeLowGb.toFixed(2)} GB –{' '}
                           {estimate.perEpisodeHighGb.toFixed(2)} GB / ep
                         </span>
                       </div>
                       <div className="text-right font-mono">
-                        <span className="text-base font-bold text-white tabular-nums block">
+                        <span className="text-base font-bold text-[#111827] tabular-nums block">
                           {formattedPerEpStorage.primary}
                         </span>
-                        <span className="text-[11px] text-slate-400 tabular-nums">
+                        <span className="text-[11px] text-[#6B7280] tabular-nums">
                           {formattedPerEpStorage.secondary} / ep
                         </span>
                       </div>
@@ -1575,18 +1575,18 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 {/* Visual Proportional Stream Bar */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-semibold uppercase tracking-wider">
+                    <span className="text-[#6B7280] font-semibold uppercase tracking-wider">
                       Stream Contribution Breakdown
                     </span>
-                    <span className="font-mono text-slate-300 tabular-nums">
+                    <span className="font-mono text-[#374151] tabular-nums">
                       {estimate.totalBitrateMbps.toFixed(2)} Mbps Total
                     </span>
                   </div>
 
-                  <div className="w-full h-3 rounded-full bg-black/60 overflow-hidden flex border border-white/10">
+                  <div className="w-full h-3 rounded-full bg-black/60 overflow-hidden flex border border-[#E5E7EB]">
                     <div
                       style={{ width: `${Math.max(2, estimate.videoSharePercent)}%` }}
-                      className="bg-amber-400 h-full transition-all duration-300"
+                      className="bg-[#E11D2E] h-full transition-all duration-300"
                       title={`Video: ${estimate.videoSharePercent.toFixed(1)}%`}
                     />
                     {estimate.audioSharePercent > 0 && (
@@ -1608,29 +1608,29 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                   {/* Detailed Breakdown Rows */}
                   <div className="space-y-2 pt-1 text-xs">
                     {/* Video Row */}
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/30 border border-white/5">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F3F4F6] border border-[#ECEEF2]">
                       <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-amber-400 shrink-0" />
+                        <span className="w-2.5 h-2.5 rounded-sm bg-[#E11D2E] shrink-0" />
                         <div>
-                          <span className="text-white font-medium">Video Track</span>
-                          <span className="text-slate-400 font-mono ml-2">
+                          <span className="text-[#111827] font-medium">Video Track</span>
+                          <span className="text-[#6B7280] font-mono ml-2">
                             ({estimate.videoBitrateMbps.toFixed(2)} Mbps ·{' '}
                             {estimate.videoSharePercent.toFixed(1)}%)
                           </span>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-white tabular-nums">
+                      <span className="font-mono font-bold text-[#111827] tabular-nums">
                         {formatDecimalStorage(estimate.videoSizeGb).primary}
                       </span>
                     </div>
 
                     {/* Audio Row */}
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/30 border border-white/5">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F3F4F6] border border-[#ECEEF2]">
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-sm bg-sky-400 shrink-0" />
                         <div>
-                          <span className="text-white font-medium">Audio Track</span>
-                          <span className="text-slate-400 font-mono ml-2">
+                          <span className="text-[#111827] font-medium">Audio Track</span>
+                          <span className="text-[#6B7280] font-mono ml-2">
                             (
                             {audioFormat === 'none'
                               ? 'No audio'
@@ -1639,7 +1639,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                           </span>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-white tabular-nums">
+                      <span className="font-mono font-bold text-[#111827] tabular-nums">
                         {audioFormat === 'none'
                           ? '0 MB'
                           : formatDecimalStorage(estimate.audioSizeGb).primary}
@@ -1647,20 +1647,20 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                     </div>
 
                     {/* Container Overhead Row */}
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-black/30 border border-white/5">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F3F4F6] border border-[#ECEEF2]">
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400 shrink-0" />
                         <div>
-                          <span className="text-white font-medium">
+                          <span className="text-[#111827] font-medium">
                             Container / Muxing
                           </span>
-                          <span className="text-slate-400 font-mono ml-2">
+                          <span className="text-[#6B7280] font-mono ml-2">
                             ({parsedOverheadPercent}% ·{' '}
                             {estimate.overheadBitrateMbps.toFixed(2)} Mbps)
                           </span>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-white tabular-nums">
+                      <span className="font-mono font-bold text-[#111827] tabular-nums">
                         {formatDecimalStorage(estimate.overheadSizeGb).primary}
                       </span>
                     </div>
@@ -1668,8 +1668,8 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                 </div>
 
                 {/* Exact Calculation Formula Trace */}
-                <div className="rounded-xl bg-black/40 border border-white/5 p-3.5 space-y-1.5 text-[11px] font-mono text-slate-400">
-                  <div className="text-slate-300 font-semibold flex items-center justify-between">
+                <div className="rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] p-3.5 space-y-1.5 text-[11px] font-mono text-[#6B7280]">
+                  <div className="text-[#374151] font-semibold flex items-center justify-between">
                     <span>Calculation Formula Trace</span>
                     <span>
                       Runtime: {Math.floor(estimate.totalRuntimeMinutes / 60)}h{' '}
@@ -1677,7 +1677,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       {estimate.totalRuntimeSeconds.toLocaleString()}s)
                     </span>
                   </div>
-                  <div className="text-amber-300/90 break-all">
+                  <div className="text-[#C81827]/90 break-all">
                     {estimate.totalBitrateMbps.toFixed(2)} Mbps ×{' '}
                     {estimate.totalRuntimeSeconds.toLocaleString()} s ÷ 8,000 ={' '}
                     {estimate.typicalSizeGb.toFixed(3)} GB (
@@ -1692,22 +1692,22 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
 
       {/* SIDE-BY-SIDE PRESET COMPARISON TABLE FOR THE SAME RUNTIME */}
       {estimate.isValid && comparisonRows.length > 0 && (
-        <div className="rounded-2xl bg-[#0d0e14] border border-white/10 p-5 sm:p-7 space-y-5">
+        <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-7 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="font-['Outfit'] text-lg sm:text-xl font-bold text-white">
+              <h2 className="font-['Outfit'] text-lg sm:text-xl font-bold text-[#111827]">
                 Side-by-Side Quality Preset Comparison
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400">
+              <p className="text-xs sm:text-sm text-[#6B7280]">
                 Comparing standard release tiers for the exact same{' '}
-                <span className="text-white font-mono font-semibold">
+                <span className="text-[#111827] font-mono font-semibold">
                   {Math.floor(estimate.totalRuntimeMinutes / 60)}h{' '}
                   {Math.round(estimate.totalRuntimeMinutes % 60)}m
                 </span>{' '}
                 runtime ({estimate.totalRuntimeSeconds.toLocaleString()} seconds). Click any row to load its profile.
               </p>
             </div>
-            <span className="text-xs font-mono text-slate-400">
+            <span className="text-xs font-mono text-[#6B7280]">
               Decimal units: 1 GB = 1,000 MB
             </span>
           </div>
@@ -1715,7 +1715,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-white/10 text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-[#E5E7EB] text-[11px] font-mono uppercase tracking-wider text-[#6B7280]">
                   <th className="py-3 pr-4">Preset Profile</th>
                   <th className="py-3 px-4">Video Bitrate</th>
                   <th className="py-3 px-4">Default Audio</th>
@@ -1727,7 +1727,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                   <th className="py-3 pl-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 text-xs sm:text-sm">
+              <tbody className="divide-y divide-[#F3F4F6] text-xs sm:text-sm">
                 {comparisonRows.map((row) => {
                   const isCurrentMatch =
                     resolution === row.resolution &&
@@ -1747,45 +1747,45 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                       }
                       className={`cursor-pointer transition-colors ${
                         isCurrentMatch
-                          ? 'bg-amber-500/10 hover:bg-amber-500/15'
+                          ? 'bg-[#E11D2E]/[0.08] hover:bg-[#E11D2E]/12'
                           : 'hover:bg-white/[0.03]'
                       }`}
                     >
                       <td className="py-3.5 pr-4">
                         <div className="flex items-center gap-2.5">
-                          <span className="font-bold text-white font-mono">
+                          <span className="font-bold text-[#111827] font-mono">
                             {row.label}
                           </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
+                          <span className="text-[11px] px-2 py-0.5 rounded bg-[#F3F4F6] border border-[#E5E7EB] text-[#374151]">
                             {row.badge}
                           </span>
                           {isCurrentMatch && (
-                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-bold">
+                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#E11D2E] text-white font-bold">
                               Active
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-300 tabular-nums">
+                      <td className="py-3.5 px-4 font-mono text-[#374151] tabular-nums">
                         {row.videoTypicalMbps.toFixed(1)} Mbps
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-400 text-xs">
+                      <td className="py-3.5 px-4 font-mono text-[#6B7280] text-xs">
                         {row.audioLabel}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-amber-400 tabular-nums">
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#E11D2E] tabular-nums">
                         {formatDecimalStorage(row.typicalSizeGb).primary}
-                        <span className="text-slate-500 font-normal text-xs ml-1.5">
+                        <span className="text-[#6B7280] font-normal text-xs ml-1.5">
                           ({formatDecimalStorage(row.typicalSizeGb).secondary})
                         </span>
                       </td>
                       {contentType === 'tv_season' && (
-                        <td className="py-3.5 px-4 font-mono text-slate-200 tabular-nums">
+                        <td className="py-3.5 px-4 font-mono text-[#1F2937] tabular-nums">
                           {row.perEpisodeTypicalGb !== undefined
                             ? `${formatDecimalStorage(row.perEpisodeTypicalGb).primary} / ep`
                             : '—'}
                         </td>
                       )}
-                      <td className="py-3.5 px-4 font-mono text-slate-300 tabular-nums">
+                      <td className="py-3.5 px-4 font-mono text-[#374151] tabular-nums">
                         {formatDecimalStorage(row.lowSizeGb).primary} –{' '}
                         {formatDecimalStorage(row.highSizeGb).primary}
                       </td>
@@ -1800,7 +1800,7 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
                               row.codec
                             );
                           }}
-                          className="text-xs font-semibold text-amber-400 hover:text-amber-300"
+                          className="text-xs font-semibold text-[#E11D2E] hover:text-[#C81827]"
                         >
                           {isCurrentMatch ? 'Selected' : 'Apply →'}
                         </button>
@@ -1815,30 +1815,30 @@ export const QualityFileSizeEstimator: React.FC<QualityFileSizeEstimatorProps> =
       )}
 
       {/* WHY ACTUAL FILE SIZES VARY — TECHNICAL REFERENCE */}
-      <div className="rounded-2xl bg-[#0d0e14] border border-white/10 p-5 sm:p-6 space-y-3">
-        <h3 className="font-['Outfit'] text-base font-bold text-white flex items-center gap-2">
-          <Info className="w-4 h-4 text-amber-400" />
+      <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-3">
+        <h3 className="font-['Outfit'] text-base font-bold text-[#111827] flex items-center gap-2">
+          <Info className="w-4 h-4 text-[#E11D2E]" />
           <span>Why Actual Release File Sizes Vary</span>
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-400 leading-relaxed">
-          <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
-            <div className="text-slate-200 font-semibold">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[#6B7280] leading-relaxed">
+          <div className="p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] space-y-1">
+            <div className="text-[#1F2937] font-semibold">
               1. Variable Bitrate (VBR) &amp; Film Grain
             </div>
             <p>
               Modern encoders (x264, x265, SVT-AV1) use Constant Rate Factor (CRF) or 2-pass VBR. High-motion action sequences and natural 35mm film grain require significantly more bits than static dialogue or clean digital animation at the same resolution.
             </p>
           </div>
-          <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
-            <div className="text-slate-200 font-semibold">
+          <div className="p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] space-y-1">
+            <div className="text-[#1F2937] font-semibold">
               2. HDR10, Dolby Vision &amp; 10-Bit Depth
             </div>
             <p>
               10-bit HDR10 and Dolby Vision enhancement layers (FEL/MEL) carry wider color gamut and dynamic luminance metadata, typically increasing video stream bitrates by 15–25% compared to 8-bit SDR encodes.
             </p>
           </div>
-          <div className="p-3.5 rounded-xl bg-black/30 border border-white/5 space-y-1">
-            <div className="text-slate-200 font-semibold">
+          <div className="p-3.5 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] space-y-1">
+            <div className="text-[#1F2937] font-semibold">
               3. Multi-Audio &amp; Lossless Object Tracks
             </div>
             <p>

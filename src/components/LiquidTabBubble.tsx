@@ -29,15 +29,36 @@ export function useLiquidTabBubble<T extends string = string>(
 ): LiquidTabBubbleController<T> {
   const prefersReducedMotion = useReducedMotion();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const observedContainerRef = React.useRef<HTMLDivElement | null>(null);
   const tabRefs = React.useRef<Record<string, HTMLElement | null>>({});
   const callbackCacheRef = React.useRef<Record<string, (el: HTMLElement | null) => void>>({});
   const resizeObserverRef = React.useRef<ResizeObserver | null>(null);
   const deformControlRef = React.useRef<{ stop: () => void } | null>(null);
+  const rafIdRef = React.useRef<number | null>(null);
 
   const hasMeasuredRef = React.useRef(false);
   const prevKeyRef = React.useRef<T | null | undefined>(undefined);
+  const lastLeftRef = React.useRef<number>(-1);
+  const lastWidthRef = React.useRef<number>(-1);
   const directionRef = React.useRef<number>(1);
   const [ready, setReady] = React.useState(false);
+
+  // Synchronize latest values into refs during render so callbacks & observers remain referentially stable
+  const activeKeyRef = React.useRef<T | null | undefined>(activeKey);
+  activeKeyRef.current = activeKey;
+
+  const readyRef = React.useRef<boolean>(ready);
+  readyRef.current = ready;
+
+  const reducedMotionRef = React.useRef<boolean>(Boolean(prefersReducedMotion));
+  reducedMotionRef.current = Boolean(prefersReducedMotion);
+
+  const updateReady = React.useCallback((nextReady: boolean) => {
+    if (readyRef.current !== nextReady) {
+      readyRef.current = nextReady;
+      setReady(nextReady);
+    }
+  }, []);
 
   const springX = useSpring(0, {
     stiffness: 390,
@@ -81,6 +102,7 @@ export function useLiquidTabBubble<T extends string = string>(
     if (!callbackCacheRef.current[key]) {
       callbackCacheRef.current[key] = (el: HTMLElement | null) => {
         const prevEl = tabRefs.current[key];
+        if (prevEl === el) return;
         if (prevEl && resizeObserverRef.current) {
           resizeObserverRef.current.unobserve(prevEl);
         }
@@ -95,39 +117,70 @@ export function useLiquidTabBubble<T extends string = string>(
 
   const syncGeometry = React.useCallback(
     (allowAnimation: boolean) => {
-      if (!activeKey) {
+      const currentActiveKey = activeKeyRef.current;
+      const isReducedMotion = reducedMotionRef.current;
+      const containerEl = containerRef.current;
+
+      // Keep ResizeObserver attached if the container DOM node mounted or changed conditionally
+      if (resizeObserverRef.current && containerEl !== observedContainerRef.current) {
+        if (observedContainerRef.current) {
+          resizeObserverRef.current.unobserve(observedContainerRef.current);
+        }
+        observedContainerRef.current = containerEl;
+        if (containerEl) {
+          resizeObserverRef.current.observe(containerEl);
+        }
+      }
+
+      if (!currentActiveKey) {
+        deformControlRef.current?.stop();
         opacity.set(0);
-        if (ready) setReady(false);
         hasMeasuredRef.current = false;
-        prevKeyRef.current = activeKey;
+        prevKeyRef.current = currentActiveKey;
+        lastLeftRef.current = -1;
+        lastWidthRef.current = -1;
+        updateReady(false);
         return;
       }
 
-      const activeEl = tabRefs.current[activeKey];
-      const containerEl = containerRef.current;
+      const activeEl = tabRefs.current[currentActiveKey];
       if (!activeEl || !containerEl) return;
 
       const nextLeft = activeEl.offsetLeft;
       const nextWidth = activeEl.offsetWidth;
 
       if (nextWidth <= 0) {
-        // Element is currently hidden (e.g. responsive display:none); wait for resizeObserver when it becomes visible
+        // Element is currently hidden (e.g. responsive display:none); wait for ResizeObserver when it becomes visible
         hasMeasuredRef.current = false;
+        lastLeftRef.current = -1;
+        lastWidthRef.current = -1;
         return;
       }
 
       const isFirstMeasure = !hasMeasuredRef.current;
-      const isKeyChanged = prevKeyRef.current !== activeKey;
-      prevKeyRef.current = activeKey;
+      const isKeyChanged = prevKeyRef.current !== currentActiveKey;
+      prevKeyRef.current = currentActiveKey;
 
-      if (isFirstMeasure || !allowAnimation || !isKeyChanged || prefersReducedMotion) {
+      if (isFirstMeasure || !allowAnimation || !isKeyChanged || isReducedMotion) {
+        // Skip redundant spring jumps on passive resize events when geometry is unchanged
+        if (
+          !isFirstMeasure &&
+          !isKeyChanged &&
+          nextLeft === lastLeftRef.current &&
+          nextWidth === lastWidthRef.current &&
+          readyRef.current
+        ) {
+          return;
+        }
         deformControlRef.current?.stop();
         springX.jump(nextLeft);
         springWidth.jump(nextWidth);
         deform.jump(0);
         opacity.set(1);
         hasMeasuredRef.current = true;
-        if (!ready) setReady(true);
+        lastLeftRef.current = nextLeft;
+        lastWidthRef.current = nextWidth;
+        updateReady(true);
         return;
       }
 
@@ -139,6 +192,8 @@ export function useLiquidTabBubble<T extends string = string>(
       springX.set(nextLeft);
       springWidth.set(nextWidth);
       opacity.set(1);
+      lastLeftRef.current = nextLeft;
+      lastWidthRef.current = nextWidth;
 
       if (dist > 2) {
         const intensity = Math.min(1, Math.max(0.28, dist / 135));
@@ -167,14 +222,14 @@ export function useLiquidTabBubble<T extends string = string>(
           );
           containerEl.scrollTo({
             left: targetScroll,
-            behavior: prefersReducedMotion ? 'auto' : 'smooth',
+            behavior: isReducedMotion ? 'auto' : 'smooth',
           });
         }
       }
 
-      if (!ready) setReady(true);
+      updateReady(true);
     },
-    [activeKey, prefersReducedMotion, ready, springX, springWidth, deform, opacity]
+    [springX, springWidth, deform, opacity, updateReady]
   );
 
   // Measure immediately on activeKey or dependency changes before paint
@@ -183,22 +238,30 @@ export function useLiquidTabBubble<T extends string = string>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, syncGeometry, ...extraDeps]);
 
-  // Keep position & width locked during window resizes, orientation changes, and element reflows
+  // Initialize ResizeObserver and viewport listeners once on mount; coalesce passive layout reads via rAF
   React.useEffect(() => {
-    const handleViewportChange = () => {
-      syncGeometry(false);
+    let isMounted = true;
+
+    const schedulePassiveSync = () => {
+      if (rafIdRef.current !== null) return;
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        if (!isMounted) return;
+        syncGeometry(false);
+      });
     };
 
-    window.addEventListener('resize', handleViewportChange, { passive: true });
-    window.addEventListener('orientationchange', handleViewportChange, { passive: true });
+    window.addEventListener('resize', schedulePassiveSync, { passive: true });
+    window.addEventListener('orientationchange', schedulePassiveSync, { passive: true });
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
-        syncGeometry(false);
+        schedulePassiveSync();
       });
       resizeObserverRef.current = resizeObserver;
       if (containerRef.current) {
+        observedContainerRef.current = containerRef.current;
         resizeObserver.observe(containerRef.current);
       }
       Object.values(tabRefs.current).forEach((el) => {
@@ -208,18 +271,26 @@ export function useLiquidTabBubble<T extends string = string>(
 
     if (typeof document !== 'undefined' && 'fonts' in document) {
       (document as Document & { fonts?: FontFaceSet }).fonts?.ready
-        .then(() => syncGeometry(false))
+        .then(() => {
+          if (isMounted) schedulePassiveSync();
+        })
         .catch(() => {});
     }
 
     return () => {
-      window.removeEventListener('resize', handleViewportChange);
-      window.removeEventListener('orientationchange', handleViewportChange);
+      isMounted = false;
+      window.removeEventListener('resize', schedulePassiveSync);
+      window.removeEventListener('orientationchange', schedulePassiveSync);
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      deformControlRef.current?.stop();
       resizeObserver?.disconnect();
       resizeObserverRef.current = null;
+      observedContainerRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncGeometry, ...extraDeps]);
+  }, [syncGeometry]);
 
   return {
     containerRef,
@@ -280,11 +351,11 @@ export function LiquidTabBubble<T extends string = string>({
               : 'radial-gradient(65% 85% at 50% 0%, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.1) 52%, transparent 100%)',
         }}
       />
-      {/* Optional bottom amber caustic light bar for primary navigation capsules */}
+      {/* Optional bottom cinema-red caustic light bar for primary navigation capsules */}
       {showBottomCaustic && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-2 right-2 h-[2px] rounded-full bg-gradient-to-r from-amber-400/20 via-amber-400 to-amber-400/20 shadow-[0_0_8px_rgba(245,158,11,0.65)]"
+          className="pointer-events-none absolute bottom-0 left-2 right-2 h-[2px] rounded-full bg-gradient-to-r from-[#E11D2E]/20 via-[#E11D2E] to-[#E11D2E]/20 shadow-[0_0_8px_rgba(225,29,46,0.55)]"
         />
       )}
     </motion.span>

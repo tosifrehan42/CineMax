@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { MediaItem, TrailerLookupResult, TrailerVideo } from '../types';
 import { fetchMediaTrailers } from '../services/mediaApi';
 import {
+  mobileModalOpacityVariants,
   modalBackdropVariants,
   modalPanelVariants,
   reducedMotionVariants,
@@ -51,7 +52,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
   const [thumbnailHighResFailed, setThumbnailHighResFailed] = useState(false);
   const [embedErrorCode, setEmbedErrorCode] = useState<number | null>(null);
   const [reloadCounter, setReloadCounter] = useState(0);
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
@@ -217,7 +218,13 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
       <div className="fixed inset-0" onClick={handleClose} />
 
       <motion.div
-        variants={prefersReducedMotion ? reducedMotionVariants : modalPanelVariants}
+        variants={
+          prefersReducedMotion
+            ? reducedMotionVariants
+            : isMobileViewport
+            ? mobileModalOpacityVariants
+            : modalPanelVariants
+        }
         initial="hidden"
         animate="visible"
         exit="exit"
@@ -226,8 +233,8 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
         {/* Top Header Bar */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 cm-glass-subbar border-b border-white/10 gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-            <span className="text-xs uppercase tracking-wider font-semibold text-amber-400 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-[#E11D2E] shrink-0" />
+            <span className="text-xs uppercase tracking-wider font-semibold text-[#E11D2E] shrink-0">
               {activeVideo
                 ? `${activeVideo.official ? 'Official ' : ''}${activeVideo.type}`
                 : 'Trailer Lookup'}
@@ -261,7 +268,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
           {isLoading ? (
             /* 1. Loading State */
             <div className="flex flex-col items-center justify-center text-center px-6 py-12">
-              <Loader2 className="w-10 h-10 text-amber-400 animate-spin mb-4" />
+              <Loader2 className="w-10 h-10 text-[#E11D2E] animate-spin mb-4" />
               <p className="text-sm font-semibold text-white mb-1">
                 Fetching official trailer metadata…
               </p>
@@ -273,7 +280,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
             embedErrorCode !== null ? (
               /* 2a. YouTube Embedding Restriction / Unavailable Video Error State */
               <div className="relative w-full h-full flex flex-col items-center justify-center text-center px-6 py-8 bg-slate-950">
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#E11D2E]/8 border border-[#E11D2E]/30 flex items-center justify-center text-[#E11D2E] mb-4">
                   <AlertCircle className="w-6 h-6" />
                 </div>
                 <h3 className="font-['Outfit'] text-xl sm:text-2xl font-bold text-white mb-2">
@@ -289,7 +296,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                     href={getYoutubeWatchUrl(activeVideo.key)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors shadow-lg shadow-amber-500/20"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#E11D2E] text-white font-semibold text-sm transition-colors shadow-lg shadow-[#E11D2E]/20"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>Watch Official {activeVideo.type} on YouTube</span>
@@ -358,11 +365,11 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                   aria-label={`Play ${activeVideo.name} for ${media.title}`}
                   className="absolute inset-0 w-full h-full flex flex-col items-center justify-center px-6 text-center cursor-pointer focus:outline-none"
                 >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-amber-500/95 group-hover:bg-amber-400 text-slate-950 flex items-center justify-center shadow-2xl shadow-amber-500/30 group-hover:scale-110 transition-all duration-300 mb-4">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#E11D2E]/25 group-hover:bg-[#E11D2E] text-white flex items-center justify-center shadow-2xl shadow-[#E11D2E]/30 group-hover:scale-110 transition-all duration-300 mb-4">
                     <Play className="w-8 h-8 sm:w-9 sm:h-9 fill-current ml-1" />
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-black/70 border border-white/15 text-[11px] font-semibold uppercase tracking-wider text-amber-300 mb-2">
-                    {activeVideo.official && <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />}
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-black/70 border border-white/15 text-[11px] font-semibold uppercase tracking-wider text-[#C81827] mb-2">
+                    {activeVideo.official && <CheckCircle2 className="w-3.5 h-3.5 text-[#E11D2E]" />}
                     <span>
                       {activeVideo.official ? `Official ${activeVideo.type}` : activeVideo.type}
                     </span>
@@ -396,7 +403,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                 <button
                   type="button"
                   onClick={() => setReloadCounter((c) => c + 1)}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#E11D2E] text-white font-semibold text-sm transition-colors"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Try Again</span>
@@ -407,7 +414,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-medium transition-colors"
                 >
-                  <Search className="w-4 h-4 text-amber-400" />
+                  <Search className="w-4 h-4 text-[#E11D2E]" />
                   <span>Search on YouTube</span>
                   <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                 </a>
@@ -442,7 +449,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                     href={fallbackSearchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors shadow-lg shadow-amber-500/20"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#E11D2E] text-white font-semibold text-sm transition-colors shadow-lg shadow-[#E11D2E]/20"
                   >
                     <Search className="w-4 h-4" />
                     <span>Search on YouTube</span>
@@ -453,7 +460,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                     onClick={() => setReloadCounter((c) => c + 1)}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-sm font-medium transition-colors"
                   >
-                    <RefreshCw className="w-4 h-4 text-amber-400" />
+                    <RefreshCw className="w-4 h-4 text-[#E11D2E]" />
                     <span>Retry Lookup</span>
                   </button>
                 </div>
@@ -479,13 +486,13 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                     onClick={() => handleSelectVideo(video)}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 ${
                       isSelected
-                        ? 'bg-amber-500/15 border border-amber-500/50 text-amber-300'
+                        ? 'bg-[#E11D2E]/11 border border-[#E11D2E]/50 text-[#C81827]'
                         : 'cm-glass-control text-slate-300 hover:text-white'
                     }`}
                   >
                     <Play
                       className={`w-3 h-3 shrink-0 ${
-                        isSelected ? 'text-amber-400 fill-amber-400' : 'text-slate-400'
+                        isSelected ? 'text-[#E11D2E] fill-[#E11D2E]' : 'text-slate-400'
                       }`}
                     />
                     <span className="truncate max-w-[180px]">{video.name}</span>
@@ -524,7 +531,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                   href={getYoutubeWatchUrl(activeVideo.key)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 text-[#E11D2E] hover:text-[#C81827] font-medium transition-colors"
                 >
                   <span>Watch on YouTube</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -534,7 +541,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
                   href={fallbackSearchUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 text-[#E11D2E] hover:text-[#C81827] font-medium transition-colors"
                 >
                   <span>Search on YouTube</span>
                   <ExternalLink className="w-3.5 h-3.5" />

@@ -10,6 +10,7 @@ import {
 } from '../services/mediaApi';
 import { dedupeMediaItems } from '../utils/mediaIntegrity';
 import {
+  mobileModalOpacityVariants,
   modalBackdropVariants,
   modalPanelVariants,
   reducedMotionVariants,
@@ -60,7 +61,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   useEffect(() => {
     if (isOpen) {
@@ -245,7 +246,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       <div className="fixed inset-0" onClick={onClose} />
 
       <motion.div
-        variants={prefersReducedMotion ? reducedMotionVariants : modalPanelVariants}
+        variants={
+          prefersReducedMotion
+            ? reducedMotionVariants
+            : isMobileViewport
+            ? mobileModalOpacityVariants
+            : modalPanelVariants
+        }
         initial="hidden"
         animate="visible"
         exit="exit"
@@ -255,16 +262,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         <div
           className={`flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 sm:py-4 border-b cm-glass-subbar transition-colors duration-200 ${
             isInputFocused
-              ? 'border-amber-400/45 shadow-[inset_0_-1px_0_rgba(245,158,11,0.3)]'
-              : 'border-white/10'
+              ? 'border-[#E11D2E]/45 shadow-[inset_0_-1px_0_rgba(225, 29, 46,0.3)]'
+              : 'border-[#E5E7EB]'
           }`}
         >
           {showBusy ? (
-            <Loader2 className="w-5 h-5 text-amber-400 animate-spin shrink-0" />
+            <Loader2 className="w-5 h-5 text-[#E11D2E] animate-spin shrink-0" />
           ) : (
             <Search
               className={`w-5 h-5 shrink-0 transition-transform duration-200 ${
-                isInputFocused ? 'text-amber-300 scale-105' : 'text-amber-400'
+                isInputFocused ? 'text-[#C81827] scale-105' : 'text-[#E11D2E]'
               }`}
             />
           )}
@@ -276,11 +283,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             onBlur={() => setIsInputFocused(false)}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search movies, series, cast..."
-            className="w-full min-h-[38px] bg-transparent text-white placeholder:text-slate-400 text-sm focus:outline-none min-w-0"
+            className="w-full min-h-[38px] bg-transparent text-[#111827] placeholder:text-[#6B7280] text-sm focus:outline-none min-w-0"
           />
           {isSmartMatching && (
-            <span className="hidden min-[380px]:inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] sm:text-[11px] font-medium text-amber-300 whitespace-nowrap shrink-0">
-              <Loader2 className="w-3 h-3 animate-spin text-amber-400 shrink-0" />
+            <span className="hidden min-[380px]:inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#E11D2E]/11 border border-[#E11D2E]/30 text-[10px] sm:text-[11px] font-medium text-[#C81827] whitespace-nowrap shrink-0">
+              <Loader2 className="w-3 h-3 animate-spin text-[#E11D2E] shrink-0" />
               <span className="hidden sm:inline">TMDB</span>
               <span>Smart Match</span>
             </span>
@@ -296,7 +303,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search query"
-              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-1.5 text-slate-300 hover:text-white rounded-lg active:scale-90 transition-transform flex items-center justify-center shrink-0"
+              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-1.5 text-[#374151] hover:text-[#111827] rounded-lg active:scale-90 transition-transform flex items-center justify-center shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -305,19 +312,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="sm:hidden min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-amber-400 hover:text-amber-300 rounded-lg cm-glass-control flex items-center justify-center shrink-0"
+            className="sm:hidden min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-[#E11D2E] hover:text-[#C81827] rounded-lg cm-glass-control flex items-center justify-center shrink-0"
           >
             Done
           </button>
-          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono text-slate-300 cm-glass-control rounded">
+          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono text-[#374151] cm-glass-control rounded">
             ESC
           </kbd>
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 bg-black/35 border-b border-white/[0.06] text-xs">
+        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 bg-[#F3F4F6] border-b border-[#E5E7EB] text-xs">
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <span className="hidden min-[380px]:inline text-slate-400 font-medium mr-0.5">
+            <span className="hidden min-[380px]:inline text-[#6B7280] font-medium mr-0.5">
               Filter:
             </span>
             <button
@@ -325,8 +332,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               onClick={() => setTypeFilter('all')}
               className={`min-h-[32px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap active:scale-[0.97] ${
                 typeFilter === 'all'
-                  ? 'bg-amber-500 text-black font-semibold shadow-sm'
-                  : 'cm-glass-control text-slate-300 hover:text-white'
+                  ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
+                  : 'cm-glass-control text-[#374151] hover:text-[#111827]'
               }`}
             >
               All
@@ -336,8 +343,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               onClick={() => setTypeFilter('movie')}
               className={`min-h-[32px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap active:scale-[0.97] ${
                 typeFilter === 'movie'
-                  ? 'bg-amber-500 text-black font-semibold shadow-sm'
-                  : 'cm-glass-control text-slate-300 hover:text-white'
+                  ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
+                  : 'cm-glass-control text-[#374151] hover:text-[#111827]'
               }`}
             >
               Movies
@@ -347,14 +354,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
               onClick={() => setTypeFilter('tv')}
               className={`min-h-[32px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap active:scale-[0.97] ${
                 typeFilter === 'tv'
-                  ? 'bg-amber-500 text-black font-semibold shadow-sm'
-                  : 'cm-glass-control text-slate-300 hover:text-white'
+                  ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
+                  : 'cm-glass-control text-[#374151] hover:text-[#111827]'
               }`}
             >
               TV Series
             </button>
           </div>
-          <span className="text-slate-400 font-mono text-[11px] tabular-nums shrink-0">
+          <span className="text-[#6B7280] font-mono text-[11px] tabular-nums shrink-0">
             {totalResults} matches
           </span>
         </div>
@@ -365,28 +372,28 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
           smartMatched &&
           smartResolution &&
           results.length > 0 && (
-            <div className="px-3.5 sm:px-5 py-2 bg-amber-500/[0.08] border-b border-amber-500/20 flex items-center justify-between gap-2 text-xs">
+            <div className="px-3.5 sm:px-5 py-2 bg-[#E11D2E]/[0.08] border-b border-[#E11D2E]/20 flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="text-slate-300 truncate">
+                <Sparkles className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
+                <span className="text-[#374151] truncate">
                   {smartResolution.isAmbiguous ? (
                     <>
                       Multiple editions for{' '}
-                      <strong className="text-white font-semibold">
+                      <strong className="text-[#111827] font-semibold">
                         {smartResolution.normalizedTitle}
                       </strong>
                     </>
                   ) : (
                     <>
                       Smart Match:{' '}
-                      <strong className="text-amber-300 font-semibold">
+                      <strong className="text-[#C81827] font-semibold">
                         {smartResolution.normalizedTitle}
                       </strong>
                     </>
                   )}
                 </span>
               </div>
-              <span className="hidden sm:inline-block text-[10px] font-mono text-amber-300/90 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/25 shrink-0">
+              <span className="hidden sm:inline-block text-[10px] font-mono text-[#C81827]/90 px-2 py-0.5 rounded bg-[#E11D2E]/11 border border-[#E11D2E]/25 shrink-0">
                 TMDB Smart Match
               </span>
             </div>
@@ -396,7 +403,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         {error && (
           <div className="mx-3 mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-red-200">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
               <span>{error}</span>
             </div>
             <button
@@ -410,14 +417,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
         {/* Fallback Search Warning Banner (Missing or invalid VITE_TMDB_API_KEY) */}
         {!error && searchWarning && debouncedQuery && (
-          <div className="mx-3 mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-amber-200">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="mx-3 mt-3 p-3 rounded-xl bg-[#E11D2E]/8 border border-[#E11D2E]/30 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-[#C81827]">
+              <AlertCircle className="w-4 h-4 text-[#E11D2E] shrink-0" />
               <span>{searchWarning}</span>
             </div>
             <button
               onClick={() => executeSearch(undefined, true)}
-              className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-[#E11D2E]/15 hover:bg-[#E11D2E]/23 text-[#C81827] text-xs font-semibold shrink-0"
             >
               Retry
             </button>
@@ -425,12 +432,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         )}
 
         {/* Results List */}
-        <div className="overflow-y-auto divide-y divide-white/5 p-1.5 sm:p-2 overscroll-contain">
+        <div className="overflow-y-auto divide-y divide-[#E5E7EB] p-1.5 sm:p-2 overscroll-contain">
           {results.length === 0 && !showBusy && !isSmartMatching ? (
-            <div className="py-10 sm:py-12 text-center text-slate-500">
+            <div className="py-10 sm:py-12 text-center text-[#6B7280]">
               <Film className="w-10 h-10 mx-auto stroke-1 opacity-40 mb-2" />
-              <p className="text-sm font-medium text-slate-400">No matching titles found</p>
-              <p className="text-xs text-slate-500 mt-1">Try another keyword, actor, or genre</p>
+              <p className="text-sm font-medium text-[#6B7280]">No matching titles found</p>
+              <p className="text-xs text-[#6B7280] mt-1">Try another keyword, actor, or genre</p>
             </div>
           ) : (
             <>
@@ -452,11 +459,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       onSelectMedia(item);
                     }}
                     className={`group flex items-center justify-between p-2.5 sm:p-3 rounded-xl cursor-pointer transition-colors ${
-                      activeIndex === idx ? 'bg-white/10' : 'hover:bg-white/5'
+                      activeIndex === idx ? 'bg-[#ECEEF2]' : 'hover:bg-[#F3F4F6]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-16 sm:w-12 sm:h-16 rounded overflow-hidden shrink-0 border border-white/10">
+                      <div className="w-11 h-16 sm:w-12 sm:h-16 rounded overflow-hidden shrink-0 border border-[#E5E7EB]">
                         <MediaPoster media={item} aspect="poster" />
                       </div>
                       <div className="min-w-0">
@@ -464,26 +471,26 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                           <h4
                             className={`text-xs sm:text-sm font-semibold transition-colors truncate ${
                               activeIndex === idx
-                                ? 'text-amber-400'
-                                : 'text-white group-hover:text-amber-400'
+                                ? 'text-[#E11D2E]'
+                                : 'text-[#111827] group-hover:text-[#E11D2E]'
                             }`}
                           >
                             {item.title}
                           </h4>
                           {isCanonicalSmartMatch && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[10px] font-medium text-amber-300 shrink-0">
-                              <Sparkles className="w-2.5 h-2.5 text-amber-400" />
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#E11D2E]/11 border border-[#E11D2E]/30 text-[10px] font-medium text-[#C81827] shrink-0">
+                              <Sparkles className="w-2.5 h-2.5 text-[#E11D2E]" />
                               <span>Best Match</span>
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400 mt-0.5">
+                        <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#6B7280] mt-0.5">
                           <span className="tabular-nums">{item.year > 0 ? item.year : 'TBA'}</span>
-                          <span aria-hidden="true" className="text-slate-600">·</span>
+                          <span aria-hidden="true" className="text-[#4B5563]">·</span>
                           <span>{item.type === 'movie' ? 'Movie' : 'Series'}</span>
                           {item.genres.length > 0 && (
                             <>
-                              <span aria-hidden="true" className="text-slate-600">·</span>
+                              <span aria-hidden="true" className="text-[#4B5563]">·</span>
                               <span className="truncate">{item.genres.slice(0, 2).join(', ')}</span>
                             </>
                           )}
@@ -492,8 +499,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2.5 sm:ml-4">
-                      <div className="flex items-center gap-1 text-amber-400 font-mono text-xs">
-                        <Star className="w-3.5 h-3.5 fill-amber-400" />
+                      <div className="flex items-center gap-1 text-[#E11D2E] font-mono text-xs">
+                        <Star className="w-3.5 h-3.5 fill-[#E11D2E]" />
                         <span className="tabular-nums">
                           {item.rating > 0 ? item.rating.toFixed(1) : 'NR'}
                         </span>
@@ -501,8 +508,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       <ArrowRight
                         className={`hidden min-[360px]:block w-4 h-4 transition-transform duration-150 ${
                           activeIndex === idx
-                            ? 'text-white translate-x-0.5'
-                            : 'text-slate-600 group-hover:text-white group-hover:translate-x-0.5'
+                            ? 'text-[#111827] translate-x-0.5'
+                            : 'text-[#4B5563] group-hover:text-[#111827] group-hover:translate-x-0.5'
                         }`}
                       />
                     </div>
@@ -515,7 +522,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                   <button
                     onClick={handleLoadMore}
                     disabled={isLoadingMore}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg cm-glass-control text-xs font-semibold text-amber-400 active:scale-[0.98]"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg cm-glass-control text-xs font-semibold text-[#E11D2E] active:scale-[0.98]"
                   >
                     {isLoadingMore ? (
                       <>

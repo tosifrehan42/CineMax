@@ -14,8 +14,8 @@ import {
   Check,
   Info,
   Star,
-  ChevronLeft,
-  ChevronRight,
+  ChevronUp,
+  ChevronDown,
   Flame,
 } from 'lucide-react';
 
@@ -40,14 +40,12 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
   const [isPaused, setIsPaused] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { prefersReducedMotion } = useCinematicMotion();
+  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
-  // Reset index if featured items change (e.g. switching between All / Movies / Series)
   useEffect(() => {
     setCurrentIndex(0);
   }, [hubMode, featuredItems.length]);
 
-  // Pause auto-rotation when HeroSpotlight is scrolled out of the viewport
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -64,7 +62,6 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
     return () => observer.disconnect();
   }, []);
 
-  // Auto-advance spotlight every 8 seconds unless paused on hover/focus or offscreen
   useEffect(() => {
     if (featuredItems.length <= 1 || isPaused || !isInViewport) return;
     const timer = setInterval(() => {
@@ -79,243 +76,204 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
   const current = featuredItems[safeIndex];
   const inWatchlist = isInWatchlist(current.id);
 
-  const hubKicker =
+  const kickerLabel =
     hubMode === 'movies'
-      ? 'Featured Cinema Spotlight'
+      ? 'Trending Movies'
       : hubMode === 'series'
-      ? 'Featured Series Spotlight'
-      : 'Featured Spotlight';
+      ? 'Trending Series'
+      : 'Trending Now';
+
+  const handlePrev = () => {
+    setCurrentIndex(
+      (prev) => (prev - 1 + featuredItems.length) % featuredItems.length
+    );
+  };
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev + 1) % featuredItems.length);
+  };
 
   return (
     <div
       ref={containerRef}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0A0D12] shadow-2xl"
+      className="relative w-full overflow-hidden rounded-[24px] bg-[#111317] shadow-[0_18px_42px_-22px_rgba(17,24,39,0.42)]"
     >
-      {/* Single Restrained Opacity-Only Backdrop Crossfade (320ms) */}
-      <AnimatePresence mode="sync" initial={false}>
-        <motion.div
-          key={current.id}
-          initial={prefersReducedMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{
-            opacity: 0,
-            transition: { duration: 0.25, ease: CINEMATIC_EXIT_EASE },
-          }}
-          transition={{ duration: MOTION_DURATIONS.hero, ease: CINEMATIC_EASE }}
-          className="absolute inset-0 w-full h-full"
-        >
+      {/* Backdrop Layer */}
+      {isMobileViewport || prefersReducedMotion ? (
+        <div className="absolute inset-0 w-full h-full">
           <MediaPoster
             media={current}
             aspect="backdrop"
             priority={true}
-            className="w-full h-full min-h-[296px] min-[380px]:min-h-[316px] sm:min-h-[430px] lg:min-h-[510px]"
+            className="w-full h-full min-h-[296px] sm:min-h-[372px] lg:min-h-[416px]"
           />
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Multi-Stop Vignette Gradients (Reinforced on Mobile for Crisp Text Readability) */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0A0D12] via-[#0A0D12]/70 sm:via-[#0A0D12]/55 to-transparent pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0A0D12] via-[#0A0D12]/85 sm:via-[#0A0D12]/80 to-transparent pointer-events-none" />
-
-      {/* Hero Foreground Content (Persisted DOM — No Full-Subtree Remount on Slide Change) */}
-      <div className="relative z-10 px-4 min-[380px]:px-5 sm:px-8 lg:px-10 py-4 min-[380px]:py-5 sm:py-9 lg:py-12 flex flex-col justify-between min-h-[296px] min-[380px]:min-h-[316px] sm:min-h-[430px] lg:min-h-[510px]">
-        {/* Top Kicker & Carousel Controls */}
-        <div className="flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2 text-[10px] min-[380px]:text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-amber-400 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 truncate">
-              <Flame className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
-              <span className="truncate">{hubKicker}</span>
-            </span>
-            <span className="hidden sm:inline text-white/30">/</span>
-            <span className="hidden sm:inline text-slate-300">
-              {current.type === 'movie' ? 'Theatrical Feature' : 'Original Series'}
-            </span>
-          </div>
-
-          {/* Rotation Controls */}
-          {featuredItems.length > 1 && (
-            <div className="flex items-center gap-0.5 sm:gap-1 cm-glass-popover p-1 rounded-lg shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  setCurrentIndex(
-                    (prev) => (prev - 1 + featuredItems.length) % featuredItems.length
-                  )
-                }
-                className="p-1.5 sm:p-1 text-white/80 hover:text-white hover:bg-white/10 active:scale-90 rounded transition-colors"
-                aria-label="Previous featured title"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-[11px] font-mono text-white/75 px-1 sm:px-1.5 tabular-nums">
-                {safeIndex + 1} / {featuredItems.length}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setCurrentIndex((prev) => (prev + 1) % featuredItems.length)
-                }
-                className="p-1.5 sm:p-1 text-white/80 hover:text-white hover:bg-white/10 active:scale-90 rounded transition-colors"
-                aria-label="Next featured title"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
         </div>
-
-        {/* Main Hero Split: Left Metadata & Actions + Right Poster Preview on Desktop */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 sm:gap-6 lg:gap-10 mt-4 sm:mt-8">
-          <div className="max-w-2xl space-y-2 sm:space-y-3 min-w-0">
-            {/* Unboxed Metadata Line */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-slate-300 font-medium">
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono text-[10px] font-bold uppercase">
-                {current.type === 'movie' ? 'Movie' : 'Series'}
-              </span>
-              <span className="font-semibold text-white tabular-nums">{current.year}</span>
-              <span aria-hidden="true" className="text-slate-500">
-                ·
-              </span>
-              <span>
-                {current.type === 'movie'
-                  ? current.runtime || '2h 15m'
-                  : `${current.seasons || 1} ${
-                      (current.seasons || 1) === 1 ? 'Season' : 'Seasons'
-                    }`}
-              </span>
-              <span aria-hidden="true" className="text-slate-500">
-                ·
-              </span>
-              <span className="font-mono text-slate-300">{current.contentRating}</span>
-              <span aria-hidden="true" className="text-slate-500">
-                ·
-              </span>
-              <div className="flex items-center gap-1 text-amber-400 font-mono">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span className="tabular-nums font-bold">{current.rating.toFixed(1)}</span>
-                <span className="hidden sm:inline text-slate-400 font-normal text-[11px]">
-                  ({current.voteCount})
-                </span>
-              </div>
-              <span aria-hidden="true" className="hidden sm:inline text-slate-500">
-                ·
-              </span>
-              <span className="text-amber-300/90 font-medium truncate max-w-full">
-                {current.genres.slice(0, 2).join(' • ')}
-                {current.genres[2] ? (
-                  <span className="hidden sm:inline"> • {current.genres[2]}</span>
-                ) : null}
-              </span>
-            </div>
-
-            {/* Hero Display Title */}
-            <h1 className="font-['Plus_Jakarta_Sans'] text-xl min-[380px]:text-2xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-[1.1] sm:leading-[1.08] line-clamp-2 sm:line-clamp-none text-balance">
-              {current.title}
-            </h1>
-
-            {/* Overview / Synopsis */}
-            <p className="text-xs sm:text-sm text-slate-300/95 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-xl">
-              {current.synopsis}
-            </p>
-
-            {/* Primary & Secondary Actions (44px Touch Targets on Mobile, No Overflow at 320px) */}
-            <div className="pt-1.5 sm:pt-2 flex flex-wrap items-center gap-2 sm:gap-3">
-              {/* Primary Action 1: Watch Trailer */}
-              <button
-                type="button"
-                onClick={() => onPlayTrailer(current)}
-                className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-0 px-3.5 min-[380px]:px-4 sm:px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-xs sm:text-sm cm-amber-ambient-glow transition-colors whitespace-nowrap"
-              >
-                <Play className="w-4 h-4 fill-slate-950 shrink-0" />
-                <span>Watch Trailer</span>
-              </button>
-
-              {/* Primary Action 2: View Details */}
-              <button
-                type="button"
-                onClick={() => onSelectMedia(current)}
-                className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-0 px-3.5 min-[380px]:px-4 sm:px-5 py-2.5 rounded-xl cm-glass-control text-white font-semibold text-xs sm:text-sm whitespace-nowrap"
-              >
-                <Info className="w-4 h-4 shrink-0" />
-                <span>Details</span>
-                <span className="hidden sm:inline">&amp; Cast</span>
-              </button>
-
-              {/* Secondary Action: Add to Watchlist */}
-              <button
-                type="button"
-                onClick={() => onToggleWatchlist(current.id)}
-                aria-label={inWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
-                className={`flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] min-w-[44px] sm:min-h-0 px-3 sm:px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors active:scale-[0.98] whitespace-nowrap ${
-                  inWatchlist
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'cm-glass-control text-slate-200 hover:text-white'
-                }`}
-              >
-                {inWatchlist ? (
-                  <>
-                    <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
-                    <span className="hidden min-[375px]:inline">Saved</span>
-                    <span className="hidden sm:inline">in Watchlist</span>
-                  </>
-                ) : (
-                  <>
-                    <Bookmark className="w-4 h-4 shrink-0" />
-                    <span className="hidden min-[375px]:inline">Watchlist</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Right Column: Official Portrait Poster Card on Tablet/Desktop */}
-          <div
-            onClick={() => onSelectMedia(current)}
-            className="hidden md:block w-36 lg:w-44 aspect-[2/3] shrink-0 cm-poster-card cursor-pointer rounded-xl overflow-hidden shadow-2xl border border-white/20 hover:border-amber-400/60 transition-colors"
-            title={`View ${current.title} details`}
+      ) : (
+        <AnimatePresence mode="sync" initial={false}>
+          <motion.div
+            key={current.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{
+              opacity: 0,
+              transition: { duration: 0.24, ease: CINEMATIC_EXIT_EASE },
+            }}
+            transition={{ duration: MOTION_DURATIONS.hero, ease: CINEMATIC_EASE }}
+            className="absolute inset-0 w-full h-full"
           >
-            <MediaPoster media={current} aspect="poster" priority={true} />
-          </div>
+            <MediaPoster
+              media={current}
+              aspect="backdrop"
+              priority={true}
+              className="w-full h-full min-h-[296px] sm:min-h-[372px] lg:min-h-[416px]"
+            />
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      {/* Editorial Dark Gradient Scrims for High-Contrast White Typography */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/95 via-[#0D0F12]/45 to-transparent pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0D0F12]/92 via-[#0D0F12]/58 to-transparent pointer-events-none" />
+
+      {/* Vertically Stacked Carousel Navigation Arrows (Right Edge, Matching Reference) */}
+      {featuredItems.length > 1 && (
+        <div className="absolute right-3.5 sm:right-6 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label="Previous featured title"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-all active:scale-95"
+          >
+            <ChevronUp className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label="Next featured title"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F3F4F6] text-[#111827] shadow-lg flex items-center justify-center transition-all active:scale-95"
+          >
+            <ChevronDown className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+        </div>
+      )}
+
+      {/* Foreground Content */}
+      <div className="relative z-10 px-5 sm:px-8 lg:px-10 py-5 sm:py-7 lg:py-8 flex flex-col justify-between min-h-[296px] sm:min-h-[372px] lg:min-h-[416px] pr-14 sm:pr-20">
+        {/* Top-Left Frosted Kicker Badge */}
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/16 backdrop-blur-md border border-white/18 text-white text-xs font-semibold tracking-tight shadow-sm">
+            <Flame className="w-3.5 h-3.5 fill-[#E11D2E] text-[#E11D2E] shrink-0" />
+            <span>{kickerLabel}</span>
+          </span>
         </div>
 
-        {/* Bottom Indicator Strip */}
-        {featuredItems.length > 1 && (
-          <div className="mt-4 sm:mt-6 pt-3 sm:pt-3.5 border-t border-white/10 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* Bottom-Left Title, Metadata, Synopsis & Strict CineMax Actions */}
+        <div className="max-w-xl space-y-2.5 sm:space-y-3 mt-10 sm:mt-16">
+          <h1 className="font-['Plus_Jakarta_Sans'] text-2xl sm:text-3xl lg:text-[40px] font-extrabold text-white tracking-tight uppercase leading-[1.08] line-clamp-2 text-balance">
+            {current.title}
+          </h1>
+
+          {/* Honest Metadata Line (TMDB rating, never IMDb) */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[13px] text-white/85 font-medium">
+            <span className="tabular-nums font-semibold text-white">
+              {current.year > 0 ? current.year : 'TBA'}
+            </span>
+            <span aria-hidden="true" className="text-white/45">
+              •
+            </span>
+            <span>
+              {current.type === 'movie'
+                ? current.runtime || 'Feature Film'
+                : `${current.seasons || 1} ${
+                    (current.seasons || 1) === 1 ? 'Season' : 'Seasons'
+                  }`}
+            </span>
+            <span aria-hidden="true" className="text-white/45">
+              •
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold text-white tabular-nums">
+              <Star className="w-3.5 h-3.5 fill-[#E11D2E] text-[#E11D2E]" />
+              <span>TMDB {current.rating > 0 ? current.rating.toFixed(1) : 'NR'}</span>
+              {current.rating > 0 && <span className="text-white/60 font-normal">/10</span>}
+            </span>
+          </div>
+
+          <p className="text-xs sm:text-[13.5px] text-white/80 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-lg">
+            {current.synopsis}
+          </p>
+
+          {/* Strict CineMax Action Row: View Details / Add to Checklist / Watch Trailer */}
+          <div className="pt-2 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onSelectMedia(current)}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-full bg-white hover:bg-[#F3F4F6] text-[#111827] font-semibold text-xs sm:text-[13px] shadow-md transition-all active:scale-[0.98] whitespace-nowrap"
+            >
+              <Info className="w-4 h-4 shrink-0" />
+              <span>View Details</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onToggleWatchlist(current.id)}
+              aria-label={inWatchlist ? 'In Checklist' : 'Add to Checklist'}
+              className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full backdrop-blur-md font-semibold text-xs sm:text-[13px] border transition-all active:scale-[0.98] whitespace-nowrap ${
+                inWatchlist
+                  ? 'bg-[#E11D2E] border-[#E11D2E] text-white shadow-sm'
+                  : 'bg-black/45 hover:bg-black/65 border-white/25 text-white'
+              }`}
+            >
+              {inWatchlist ? (
+                <>
+                  <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <span>In Checklist</span>
+                </>
+              ) : (
+                <>
+                  <Bookmark className="w-4 h-4 shrink-0" />
+                  <span>Add to Checklist</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onPlayTrailer(current)}
+              aria-label={`Watch ${current.title} trailer`}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/25 text-white font-semibold text-xs sm:text-[13px] transition-all active:scale-[0.98] whitespace-nowrap"
+            >
+              <Play className="w-3.5 h-3.5 fill-white shrink-0" />
+              <span>Watch Trailer</span>
+            </button>
+          </div>
+
+          {/* Subtle Slide Indicator Dots */}
+          {featuredItems.length > 1 && (
+            <div className="flex items-center gap-1.5 pt-2" role="tablist" aria-label="Featured slides">
               {featuredItems.map((item, idx) => {
-                const isActiveSlide = idx === safeIndex;
+                const isActive = idx === safeIndex;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Show ${item.title}`}
                     onClick={() => setCurrentIndex(idx)}
-                    className={`relative flex items-center gap-1.5 sm:gap-2 min-h-[34px] sm:min-h-0 px-2.5 py-1 rounded-lg text-left transition-colors active:scale-[0.97] shrink-0 ${
-                      isActiveSlide
-                        ? 'bg-amber-500/20 border border-amber-400/50 text-white'
-                        : 'cm-glass-control text-slate-300 hover:text-white'
+                    className={`h-1.5 rounded-full transition-all duration-200 ${
+                      isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/65'
                     }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full transition-colors shrink-0 ${
-                        isActiveSlide ? 'bg-amber-400' : 'bg-slate-600'
-                      }`}
-                    />
-                    <span className="text-[11px] sm:text-xs font-semibold truncate max-w-[96px] min-[380px]:max-w-[115px] sm:max-w-[150px]">
-                      {item.title}
-                    </span>
-                  </button>
+                  />
                 );
               })}
+              <span className="ml-2 text-[11px] font-medium text-white/65 tabular-nums">
+                {safeIndex + 1}/{featuredItems.length}
+              </span>
             </div>
-
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
-              <span>Creator / Director:</span>
-              <span className="text-slate-200 font-medium">{current.director}</span>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

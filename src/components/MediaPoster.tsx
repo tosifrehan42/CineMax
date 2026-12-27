@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MediaItem } from '../types';
 import { Sparkles, Compass, Eye, Film, Flame, Moon, Orbit, Building2 } from 'lucide-react';
 
@@ -66,7 +66,6 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
     rawBackdropUrl && rawBackdropUrl !== rawPosterUrl
   );
 
-  const [isBackdropLoaded, setIsBackdropLoaded] = useState(false);
   const [hasBackdropError, setHasBackdropError] = useState(() =>
     cleanBackdropUrl ? failedImageUrls.has(cleanBackdropUrl) : false
   );
@@ -74,29 +73,12 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
     cleanPosterUrl ? failedImageUrls.has(cleanPosterUrl) : false
   );
 
-  const backdropImgRef = useRef<HTMLImageElement | null>(null);
-
   useEffect(() => {
     if (!cleanBackdropUrl) {
       setHasBackdropError(false);
-      setIsBackdropLoaded(false);
       return;
     }
-    if (failedImageUrls.has(cleanBackdropUrl)) {
-      setHasBackdropError(true);
-      setIsBackdropLoaded(false);
-      return;
-    }
-    setHasBackdropError(false);
-    if (
-      backdropImgRef.current &&
-      backdropImgRef.current.complete &&
-      backdropImgRef.current.naturalWidth > 0
-    ) {
-      setIsBackdropLoaded(true);
-    } else {
-      setIsBackdropLoaded(false);
-    }
+    setHasBackdropError(failedImageUrls.has(cleanBackdropUrl));
   }, [cleanBackdropUrl]);
 
   useEffect(() => {
@@ -143,15 +125,9 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
           background: `radial-gradient(ellipse at 80% 20%, ${accent}25 0%, transparent 60%), linear-gradient(135deg, ${bgFrom} 0%, ${bgTo} 60%, #08090d 100%)`,
         }}
       >
-        {/* Lightweight Loading Placeholder */}
-        {showRealWideBackdrop && !isBackdropLoaded && (
-          <div className="absolute inset-0 bg-slate-900/60 pointer-events-none" />
-        )}
-
-        {/* 1. Real 16:9 Wide Backdrop Image when available */}
+        {/* 1. Real 16:9 Wide Backdrop Image when available (Browser-native paint without onLoad React state) */}
         {showRealWideBackdrop ? (
           <img
-            ref={backdropImgRef}
             src={cleanBackdropUrl}
             srcSet={backdropSrcSet}
             sizes="(max-width: 768px) 100vw, 1280px"
@@ -162,14 +138,11 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
             loading={priority ? 'eager' : 'lazy'}
             decoding={priority ? 'sync' : 'async'}
             fetchPriority={priority ? 'high' : 'auto'}
-            onLoad={() => setIsBackdropLoaded(true)}
             onError={() => {
               if (cleanBackdropUrl) failedImageUrls.add(cleanBackdropUrl);
               setHasBackdropError(true);
             }}
-            className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-300 ${
-              isBackdropLoaded ? 'opacity-65' : 'opacity-0'
-            }`}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-65"
           />
         ) : showPosterAmbientFallback ? (
           /* 2. Blurred Ambient Background + Sharp Portrait Poster Accent when wide backdrop is missing */
@@ -281,7 +254,7 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
             </h4>
             <div className="flex items-center justify-between mt-1 text-[11px] text-white/50">
               <span className="truncate max-w-[100px]">{media.director.split('&')[0]}</span>
-              <span className="text-amber-400/90 font-medium font-mono">
+              <span className="text-[#FF4D5A] font-medium font-mono">
                 ★ {media.rating > 0 ? media.rating.toFixed(1) : 'NR'}
               </span>
             </div>

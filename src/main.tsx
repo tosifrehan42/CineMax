@@ -74,33 +74,33 @@ export class StartupErrorBoundary extends Component<ErrorBoundaryProps, ErrorBou
       const errorStack = this.state.error?.stack || '';
 
       return (
-        <div className="min-h-screen bg-[#090a0f] text-slate-100 flex items-center justify-center p-4 sm:p-6 select-text">
-          <div className="max-w-xl w-full bg-[#12151e] border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="min-h-screen bg-white text-[#111827] flex items-center justify-center p-4 sm:p-6 select-text">
+          <div className="max-w-xl w-full bg-[#12151e] border border-[#E5E7EB] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
             <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 text-xl font-bold">
+              <div className="w-12 h-12 rounded-xl bg-[#E11D2E]/8 border border-[#E11D2E]/30 flex items-center justify-center text-[#E11D2E] shrink-0 text-xl font-bold">
                 !
               </div>
               <div>
-                <h1 className="text-xl font-bold text-white tracking-tight">CineMax Startup Notice</h1>
-                <p className="text-sm text-slate-400 mt-1">
+                <h1 className="text-xl font-bold text-[#111827] tracking-tight">CineMax Startup Notice</h1>
+                <p className="text-sm text-[#6B7280] mt-1">
                   A client-side initialization or rendering error prevented this view from mounting properly.
                 </p>
               </div>
             </div>
 
-            <div className="bg-[#090a0f] border border-slate-800/80 rounded-xl p-4 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-amber-400/90">
+            <div className="bg-white border border-[#E5E7EB] rounded-xl p-4 space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#E11D2E]/90">
                 Diagnostic Details
               </div>
-              <p className="text-sm text-red-400 font-mono break-words">
+              <p className="text-sm text-red-700 font-mono break-words">
                 {errorMessage}
               </p>
               {(errorStack || componentStack) && (
-                <details className="pt-2 text-xs text-slate-400 border-t border-slate-800">
-                  <summary className="cursor-pointer hover:text-slate-200 py-1 font-medium select-none">
+                <details className="pt-2 text-xs text-[#6B7280] border-t border-[#E5E7EB]">
+                  <summary className="cursor-pointer hover:text-[#1F2937] py-1 font-medium select-none">
                     View technical call stack
                   </summary>
-                  <pre className="mt-2 p-3 bg-black/60 rounded-lg overflow-x-auto text-[11px] font-mono text-slate-300 leading-relaxed whitespace-pre-wrap max-h-48">
+                  <pre className="mt-2 p-3 bg-black/60 rounded-lg overflow-x-auto text-[11px] font-mono text-[#374151] leading-relaxed whitespace-pre-wrap max-h-48">
                     {errorStack}
                     {componentStack ? `\nComponent trace:\n${componentStack}` : ''}
                   </pre>
@@ -112,21 +112,21 @@ export class StartupErrorBoundary extends Component<ErrorBoundaryProps, ErrorBou
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-colors cursor-pointer shadow-md"
+                className="px-4 py-2.5 rounded-xl bg-[#E11D2E] hover:bg-[#E11D2E] text-white font-semibold text-sm transition-colors cursor-pointer shadow-md"
               >
                 Reload CineMax
               </button>
               <button
                 type="button"
                 onClick={this.handleResetCacheAndReload}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-sm transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#1F2937] border border-[#E5E7EB] font-medium text-sm transition-colors cursor-pointer"
               >
                 Clear Local Cache & Reload
               </button>
               <button
                 type="button"
                 onClick={this.handleCopy}
-                className="px-3 py-2.5 rounded-xl text-xs text-slate-400 hover:text-slate-200 transition-colors ml-auto cursor-pointer"
+                className="px-3 py-2.5 rounded-xl text-xs text-[#6B7280] hover:text-[#1F2937] transition-colors ml-auto cursor-pointer"
               >
                 {this.state.copied ? '✓ Copied Details' : 'Copy Error Details'}
               </button>

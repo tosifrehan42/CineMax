@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { MediaItem, WatchStatus } from '../types';
 import { MOODS, GENRES } from '../data/mediaData';
 import { MediaCard } from './MediaCard';
-import { LiquidTabBubble, useLiquidTabBubble } from './LiquidTabBubble';
 import { CatalogueCategory, fetchCatalogue } from '../services/mediaApi';
 import { dedupeMediaItems } from '../utils/mediaIntegrity';
 import {
@@ -121,9 +120,6 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
   const effectiveFormatType: 'all' | 'movie' | 'tv' =
     debouncedQuery && !hasCustomTypeFilter ? 'all' : selectedType;
-  const categoryBubble = useLiquidTabBubble<CatalogueCategory>(category);
-  const formatBubble = useLiquidTabBubble<'all' | 'movie' | 'tv'>(effectiveFormatType);
-  const mobileFormatBubble = useLiquidTabBubble<'all' | 'movie' | 'tv'>(effectiveFormatType);
 
   const [items, setItems] = useState<MediaItem[]>([]);
   const [page, setPage] = useState<number>(1);
@@ -395,10 +391,10 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
       {/* Top Header + Quality & File Size Estimator Shortcut */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="font-['Plus_Jakarta_Sans'] text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          <h1 className="font-['Plus_Jakarta_Sans'] text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
             Discover &amp; Explore Catalogue
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5 sm:mt-1">
+          <p className="text-xs sm:text-sm text-[#6B7280] mt-0.5 sm:mt-1">
             Filter movies and series by format, genre, release era, language, and consensus rating
           </p>
         </div>
@@ -408,17 +404,17 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
           <button
             type="button"
             onClick={onOpenEstimator}
-            className="hidden sm:flex items-center justify-between sm:justify-start gap-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-transparent hover:from-amber-500/25 border border-amber-500/30 text-left transition-all group shrink-0"
+            className="hidden sm:flex items-center justify-between sm:justify-start gap-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E11D2E]/8 via-[#E11D2E]/5 to-transparent hover:from-[#E11D2E]/15 border border-[#E11D2E]/25 text-left transition-all group shrink-0"
           >
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#E11D2E]/12 border border-[#E11D2E]/35 flex items-center justify-center text-[#E11D2E] shrink-0">
               <HardDrive className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-bold text-white group-hover:text-amber-300 flex items-center gap-1">
+              <div className="text-xs font-bold text-[#111827] group-hover:text-[#C81827] flex items-center gap-1">
                 <span>Quality &amp; File Size Estimator</span>
-                <ChevronRight className="w-3.5 h-3.5 text-amber-400 group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#E11D2E] group-hover:translate-x-0.5 transition-transform" />
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-[#6B7280]">
                 Compare 4K UHD, 1080p &amp; HDR data usage for any title
               </div>
             </div>
@@ -428,13 +424,13 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
       {/* Debounced Search Bar */}
       <div className="relative">
-        <Search className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-4 h-4 sm:w-5 sm:h-5 text-[#E11D2E] absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search title, director, cast, or keyword..."
-          className="cm-glass-input w-full pl-10 sm:pl-12 pr-20 py-3 sm:py-3.5 min-h-[44px] rounded-xl text-white placeholder:text-slate-500 text-sm focus:outline-none"
+          className="cm-glass-input w-full pl-10 sm:pl-12 pr-20 py-3 sm:py-3.5 min-h-[44px] rounded-xl text-[#111827] placeholder:text-[#9CA3AF] text-sm focus:outline-none"
         />
         {searchInput && (
           <button
@@ -443,7 +439,7 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
               setSearchInput('');
               setDebouncedQuery('');
             }}
-            className="cm-glass-control absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg"
+            className="cm-glass-control absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#374151] hover:text-[#111827] px-2.5 py-1.5 rounded-lg"
           >
             Clear
           </button>
@@ -453,16 +449,10 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
       {/* Mobile Primary Format Selector + Filters Toggle Bar (< md) */}
       <div className="md:hidden flex items-center gap-2">
         <div
-          ref={mobileFormatBubble.containerRef}
           role="tablist"
           aria-label="Filter by format"
-          className="relative flex-1 cm-glass-segmented grid grid-cols-3 p-1 rounded-xl overflow-hidden"
+          className="relative flex-1 cm-glass-segmented grid grid-cols-3 gap-1 p-1 rounded-xl overflow-hidden"
         >
-          <LiquidTabBubble
-            controller={mobileFormatBubble}
-            variant="amber"
-            className="top-1 bottom-1 rounded-lg"
-          />
           {(
             [
               { id: 'all', label: 'All' },
@@ -474,17 +464,14 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
             return (
               <button
                 key={fmt.id}
-                ref={mobileFormatBubble.registerTab(fmt.id)}
                 type="button"
                 role="tab"
                 aria-selected={isFmtActive}
                 onClick={() => handleSelectFormat(fmt.id)}
-                className={`relative z-10 min-h-[36px] py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                className={`relative z-10 min-h-[36px] py-1.5 text-xs rounded-lg border transition-colors whitespace-nowrap ${
                   isFmtActive
-                    ? mobileFormatBubble.ready
-                      ? 'text-slate-950 font-bold'
-                      : 'bg-amber-500 text-slate-950 font-bold'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                    : 'border-transparent text-[#374151] hover:text-[#111827] font-semibold'
                 }`}
               >
                 {fmt.label}
@@ -498,16 +485,16 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
           type="button"
           onClick={() => setMobileFiltersOpen((prev) => !prev)}
           aria-expanded={mobileFiltersOpen}
-          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors active:scale-[0.98] ${
+          className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${
             mobileFiltersOpen || activeDetailedFilterCount > 0
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
-              : 'cm-glass-control text-slate-200 hover:text-white'
+              ? 'bg-[#E11D2E]/12 text-[#C81827] border border-[#E11D2E]/45'
+              : 'cm-glass-control text-[#1F2937] hover:text-[#111827]'
           }`}
         >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
           <span>Filters</span>
           {activeDetailedFilterCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-mono text-[10px] font-bold tabular-nums">
+            <span className="px-1.5 py-0.2 rounded-full bg-[#E11D2E] text-white font-mono text-[10px] font-bold tabular-nums">
               {activeDetailedFilterCount}
             </span>
           )}
@@ -519,29 +506,20 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
             onClick={resetFilters}
             aria-label="Reset all filters"
             title="Reset all filters"
-            className="min-h-[44px] min-w-[44px] rounded-xl cm-glass-control text-slate-300 hover:text-white flex items-center justify-center shrink-0 active:scale-95"
+            className="min-h-[44px] min-w-[44px] rounded-xl cm-glass-control text-[#374151] hover:text-[#111827] flex items-center justify-center shrink-0"
           >
-            <RotateCcw className="w-4 h-4 text-amber-400" />
+            <RotateCcw className="w-4 h-4 text-[#E11D2E]" />
           </button>
         )}
       </div>
 
       {/* Category Preset Strip */}
-      <div
-        ref={categoryBubble.containerRef}
-        className="relative flex items-center gap-1.5 overflow-x-auto p-1 rounded-2xl cm-glass-segmented [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <LiquidTabBubble
-          controller={categoryBubble}
-          variant="amber"
-          className="top-1 bottom-1 rounded-xl"
-        />
+      <div className="relative flex items-center gap-1.5 overflow-x-auto p-1 rounded-2xl cm-glass-segmented [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {CATEGORY_TABS.map((tab) => {
           const isActive = category === tab.id;
           return (
             <button
               key={tab.id}
-              ref={categoryBubble.registerTab(tab.id)}
               type="button"
               onClick={() => {
                 setCategory(tab.id);
@@ -550,12 +528,10 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
                 else if (tab.id.includes('_tv')) setSelectedType('tv');
                 else setSelectedType('all');
               }}
-              className={`relative z-10 min-h-[36px] px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+              className={`relative z-10 min-h-[36px] px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs rounded-xl border transition-colors whitespace-nowrap shrink-0 ${
                 isActive
-                  ? categoryBubble.ready
-                    ? 'text-slate-950 font-bold'
-                    : 'bg-amber-500 text-slate-950 font-bold shadow-sm shadow-amber-500/20'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                  : 'border-transparent text-[#374151] hover:text-[#111827] font-semibold'
               }`}
             >
               {tab.label}
@@ -570,15 +546,15 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
           mobileFiltersOpen ? 'block' : 'hidden'
         } md:block cm-glass-surface p-3.5 sm:p-4 rounded-2xl space-y-3.5`}
       >
-        <div className="flex items-center justify-between md:hidden pb-2 border-b border-white/[0.07]">
-          <div className="flex items-center gap-2 text-xs font-bold text-white">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+        <div className="flex items-center justify-between md:hidden pb-2 border-b border-[#E5E7EB]">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#111827]">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#E11D2E]" />
             <span>Refine Catalogue Filters</span>
           </div>
           <button
             type="button"
             onClick={() => setMobileFiltersOpen(false)}
-            className="p-1 text-slate-400 hover:text-white rounded-lg"
+            className="p-1 text-[#6B7280] hover:text-[#111827] rounded-lg"
             aria-label="Close filter panel"
           >
             <X className="w-4 h-4" />
@@ -588,19 +564,11 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           {/* 1. Format Segmented Toggle (Desktop Only — Mobile uses top primary format selector) */}
           <div className="hidden md:flex flex-col gap-1">
-            <label className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-              <SlidersHorizontal className="w-3 h-3 text-amber-400" />
+            <label className="text-[11px] font-medium text-[#6B7280] flex items-center gap-1">
+              <SlidersHorizontal className="w-3 h-3 text-[#E11D2E]" />
               <span>Format</span>
             </label>
-            <div
-              ref={formatBubble.containerRef}
-              className="relative cm-glass-segmented grid grid-cols-3 p-0.5 rounded-lg overflow-hidden"
-            >
-              <LiquidTabBubble
-                controller={formatBubble}
-                variant="amber"
-                className="top-0.5 bottom-0.5 rounded-md"
-              />
+            <div className="relative cm-glass-segmented grid grid-cols-3 gap-0.5 p-0.5 rounded-lg overflow-hidden">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -612,15 +580,12 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
                 return (
                   <button
                     key={fmt.id}
-                    ref={formatBubble.registerTab(fmt.id)}
                     type="button"
                     onClick={() => handleSelectFormat(fmt.id)}
-                    className={`relative z-10 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                    className={`relative z-10 py-1.5 text-xs rounded-md border transition-colors ${
                       isFmtActive
-                        ? formatBubble.ready
-                          ? 'text-slate-950 font-bold'
-                          : 'bg-amber-500 text-slate-950 font-bold'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-[#E11D2E] text-white border-[#E11D2E] font-bold shadow-sm'
+                        : 'border-transparent text-[#6B7280] hover:text-[#111827] font-semibold'
                     }`}
                   >
                     {fmt.label}
@@ -632,17 +597,17 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
           {/* 2. Genre Dropdown */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="discover-genre" className="text-[11px] font-medium text-slate-400">
+            <label htmlFor="discover-genre" className="text-[11px] font-medium text-[#6B7280]">
               Genre
             </label>
             <select
               id="discover-genre"
               value={selectedGenre}
               onChange={(e) => setSelectedGenre(e.target.value)}
-              className="cm-glass-input min-h-[40px] md:min-h-0 text-slate-100 rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
+              className="cm-glass-input min-h-[40px] md:min-h-0 text-[#111827] rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
             >
               {GENRES.map((g) => (
-                <option key={g} value={g} className="bg-[#0E131C]">
+                <option key={g} value={g} className="bg-white">
                   {g === 'All' ? 'All Genres' : g}
                 </option>
               ))}
@@ -651,17 +616,17 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
           {/* 3. Release Year Dropdown */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="discover-year" className="text-[11px] font-medium text-slate-400">
+            <label htmlFor="discover-year" className="text-[11px] font-medium text-[#6B7280]">
               Release Year
             </label>
             <select
               id="discover-year"
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="cm-glass-input min-h-[40px] md:min-h-0 text-slate-100 rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
+              className="cm-glass-input min-h-[40px] md:min-h-0 text-[#111827] rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
             >
               {RELEASE_YEAR_OPTIONS.map((yr) => (
-                <option key={yr.value} value={yr.value} className="bg-[#0E131C]">
+                <option key={yr.value} value={yr.value} className="bg-white">
                   {yr.label}
                 </option>
               ))}
@@ -670,17 +635,17 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
           {/* 4. Language Dropdown */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="discover-language" className="text-[11px] font-medium text-slate-400">
+            <label htmlFor="discover-language" className="text-[11px] font-medium text-[#6B7280]">
               Language
             </label>
             <select
               id="discover-language"
               value={selectedLanguage}
               onChange={(e) => setSelectedLanguage(e.target.value)}
-              className="cm-glass-input min-h-[40px] md:min-h-0 text-slate-100 rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
+              className="cm-glass-input min-h-[40px] md:min-h-0 text-[#111827] rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
             >
               {LANGUAGE_OPTIONS.map((lang) => (
-                <option key={lang.value} value={lang.value} className="bg-[#0E131C]">
+                <option key={lang.value} value={lang.value} className="bg-white">
                   {lang.label}
                 </option>
               ))}
@@ -689,17 +654,17 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
           {/* 5. Minimum Rating Dropdown */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="discover-rating" className="text-[11px] font-medium text-slate-400">
+            <label htmlFor="discover-rating" className="text-[11px] font-medium text-[#6B7280]">
               Minimum Rating
             </label>
             <select
               id="discover-rating"
               value={minRating}
               onChange={(e) => setMinRating(Number(e.target.value))}
-              className="cm-glass-input min-h-[40px] md:min-h-0 text-slate-100 rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
+              className="cm-glass-input min-h-[40px] md:min-h-0 text-[#111827] rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
             >
               {RATING_OPTIONS.map((rt) => (
-                <option key={rt.value} value={rt.value} className="bg-[#0E131C]">
+                <option key={rt.value} value={rt.value} className="bg-white">
                   {rt.label}
                 </option>
               ))}
@@ -708,30 +673,30 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
           {/* 6. Sort By Dropdown */}
           <div className="col-span-2 md:col-span-1 flex flex-col gap-1">
-            <label htmlFor="discover-sort" className="text-[11px] font-medium text-slate-400">
+            <label htmlFor="discover-sort" className="text-[11px] font-medium text-[#6B7280]">
               Sort Results By
             </label>
             <select
               id="discover-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="cm-glass-input min-h-[40px] md:min-h-0 text-slate-100 rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
+              className="cm-glass-input min-h-[40px] md:min-h-0 text-[#111827] rounded-lg px-2.5 sm:px-3 py-2 text-xs focus:outline-none"
             >
               {debouncedQuery && (
-                <option value="relevance" className="bg-[#0E131C]">
+                <option value="relevance" className="bg-white">
                   Search Relevance
                 </option>
               )}
-              <option value="popularity" className="bg-[#0E131C]">
+              <option value="popularity" className="bg-white">
                 Popularity
               </option>
-              <option value="rating" className="bg-[#0E131C]">
+              <option value="rating" className="bg-white">
                 Highest Rated
               </option>
-              <option value="year" className="bg-[#0E131C]">
+              <option value="year" className="bg-white">
                 Release Date (Newest)
               </option>
-              <option value="title" className="bg-[#0E131C]">
+              <option value="title" className="bg-white">
                 Title (A – Z)
               </option>
             </select>
@@ -739,9 +704,9 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
         </div>
 
         {/* Mood Quick Filter Pills */}
-        <div className="pt-2 border-t border-white/[0.06] flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1 shrink-0">
-            <Sparkles className="w-3 h-3 text-amber-400" />
+        <div className="pt-2 border-t border-[#E5E7EB] flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <span className="text-[11px] text-[#6B7280] font-semibold flex items-center gap-1 shrink-0">
+            <Sparkles className="w-3 h-3 text-[#E11D2E]" />
             <span>Mood:</span>
           </span>
           {MOODS.map((m) => {
@@ -753,8 +718,8 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
                 onClick={() => setSelectedMood(m.id)}
                 className={`min-h-[34px] md:min-h-0 px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold'
-                    : 'cm-glass-control text-slate-400 hover:text-white'
+                    ? 'bg-[#E11D2E]/12 text-[#C81827] border border-[#E11D2E]/35 font-semibold'
+                    : 'cm-glass-control text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 {m.label}
@@ -764,19 +729,19 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
         </div>
 
         {/* Mobile Filter Panel Footer Actions (Apply / Reset) */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07] md:hidden">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E5E7EB] md:hidden">
           <button
             type="button"
             onClick={resetFilters}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl cm-glass-control text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5"
+            className="min-h-[40px] px-3.5 py-2 rounded-xl cm-glass-control text-xs font-semibold text-[#374151] hover:text-[#111827] flex items-center gap-1.5"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+            <RotateCcw className="w-3.5 h-3.5 text-[#E11D2E]" />
             <span>Reset Filters</span>
           </button>
           <button
             type="button"
             onClick={() => setMobileFiltersOpen(false)}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-sm"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold text-xs shadow-sm"
           >
             Apply &amp; View ({totalResults})
           </button>
@@ -786,18 +751,18 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
       {/* Active Filter Chips Bar */}
       {activeChips.length > 0 && (
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <span className="text-[11px] sm:text-xs text-slate-400 mr-0.5 shrink-0">Active:</span>
+          <span className="text-[11px] sm:text-xs text-[#6B7280] mr-0.5 shrink-0">Active:</span>
           {activeChips.map((chip) => (
             <span
               key={chip.key}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-xs font-medium text-amber-200 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E11D2E]/10 border border-[#E11D2E]/25 text-xs font-medium text-[#B91C1C] whitespace-nowrap shrink-0"
             >
               <span>{chip.label}</span>
               <button
                 type="button"
                 onClick={chip.onClear}
                 aria-label={`Remove ${chip.label} filter`}
-                className="p-0.5 text-amber-300 hover:text-white active:scale-90 transition-transform"
+                className="p-0.5 text-[#C81827] hover:text-[#111827] active:scale-90 transition-transform"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -806,35 +771,35 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
           <button
             type="button"
             onClick={resetFilters}
-            className="cm-glass-control inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-colors active:scale-[0.97] whitespace-nowrap shrink-0"
+            className="cm-glass-control inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-[#374151] hover:text-[#111827] transition-colors active:scale-[0.97] whitespace-nowrap shrink-0"
           >
-            <RotateCcw className="w-3 h-3 text-amber-400" />
+            <RotateCcw className="w-3 h-3 text-[#E11D2E]" />
             <span>Clear All</span>
           </button>
         </div>
       )}
 
       {/* Results Summary & Top Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7280]">
         <div className="flex flex-wrap items-center gap-2">
           <span>
-            Showing <strong className="text-white font-mono tabular-nums">{items.length}</strong> of{' '}
-            <strong className="text-white font-mono tabular-nums">{totalResults}</strong> matching
+            Showing <strong className="text-[#111827] font-mono tabular-nums">{items.length}</strong> of{' '}
+            <strong className="text-[#111827] font-mono tabular-nums">{totalResults}</strong> matching
             titles
           </span>
-          <span className="text-slate-600">·</span>
+          <span className="text-[#4B5563]">·</span>
           <span>
-            Page <strong className="text-white font-mono tabular-nums">{page}</strong> of{' '}
-            <strong className="text-white font-mono tabular-nums">{totalPages}</strong>
+            Page <strong className="text-[#111827] font-mono tabular-nums">{page}</strong> of{' '}
+            <strong className="text-[#111827] font-mono tabular-nums">{totalPages}</strong>
           </span>
           <button
             type="button"
             onClick={() => loadCataloguePage(page, 'replace', undefined, true)}
             disabled={isLoading || isRefreshing}
-            className="cm-glass-control ml-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition-colors disabled:opacity-40"
+            className="cm-glass-control ml-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[#374151] hover:text-[#111827] transition-colors disabled:opacity-40"
             title="Refresh live catalogue results"
           >
-            <RotateCcw className={`w-3 h-3 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RotateCcw className={`w-3 h-3 text-[#E11D2E] ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
@@ -845,19 +810,19 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
               type="button"
               onClick={() => handleJumpToPage(page - 1)}
               disabled={page <= 1 || isLoading}
-              className="cm-glass-control flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-300 hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="cm-glass-control flex items-center gap-1 px-2.5 py-1 rounded-lg text-[#374151] hover:text-[#111827] disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>Prev</span>
             </button>
-            <span className="font-mono text-slate-300 px-1 tabular-nums">
+            <span className="font-mono text-[#374151] px-1 tabular-nums">
               {page} / {totalPages}
             </span>
             <button
               type="button"
               onClick={() => handleJumpToPage(page + 1)}
               disabled={page >= totalPages || isLoading}
-              className="cm-glass-control flex items-center gap-1 px-2.5 py-1 rounded-lg text-slate-300 hover:text-white disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="cm-glass-control flex items-center gap-1 px-2.5 py-1 rounded-lg text-[#374151] hover:text-[#111827] disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <span>Next</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -869,14 +834,14 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
       {/* Error Banner */}
       {error && (
         <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-xs text-red-200">
-            <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+          <div className="flex items-center gap-3 text-xs text-red-800">
+            <AlertCircle className="w-5 h-5 text-red-700 shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => loadCataloguePage(page, 'replace', undefined, true)}
-            className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold shrink-0"
+            className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-800 text-xs font-semibold shrink-0"
           >
             Retry
           </button>
@@ -885,15 +850,15 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
       {/* Fallback Search Warning Banner (Missing or invalid VITE_TMDB_API_KEY) */}
       {!error && searchWarning && debouncedQuery && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-xs text-amber-200">
-            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+        <div className="p-4 rounded-xl bg-[#E11D2E]/[0.08] border border-[#E11D2E]/25 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 text-xs text-[#B91C1C]">
+            <AlertCircle className="w-5 h-5 text-[#E11D2E] shrink-0" />
             <span>{searchWarning}</span>
           </div>
           <button
             type="button"
             onClick={() => loadCataloguePage(page, 'replace', undefined, true)}
-            className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-semibold shrink-0"
+            className="px-3 py-1.5 rounded-lg bg-[#E11D2E]/12 hover:bg-[#E11D2E]/22 text-[#B91C1C] text-xs font-semibold shrink-0"
           >
             Retry
           </button>
@@ -905,27 +870,27 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
           {Array.from({ length: 12 }).map((_, idx) => (
             <div key={idx} className="space-y-2 animate-pulse">
-              <div className="aspect-[2/3] w-full rounded-xl bg-[#121721] border border-white/5" />
-              <div className="h-3.5 w-3/4 bg-slate-800 rounded" />
-              <div className="h-3 w-1/2 bg-slate-800/70 rounded" />
+              <div className="aspect-[2/3] w-full rounded-xl bg-white border border-[#ECEEF2]" />
+              <div className="h-3.5 w-3/4 bg-[#F3F4F6] rounded" />
+              <div className="h-3 w-1/2 bg-[#F3F4F6] rounded" />
             </div>
           ))}
         </div>
       ) : items.length === 0 ? (
         /* Empty State */
-        <div className="py-16 px-4 text-center rounded-2xl border border-white/[0.07] bg-[#121721]/50">
-          <Film className="w-12 h-12 mx-auto stroke-1 text-slate-500 mb-3" />
-          <h3 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-white">
+        <div className="py-16 px-4 text-center rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB]">
+          <Film className="w-12 h-12 mx-auto stroke-1 text-[#6B7280] mb-3" />
+          <h3 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-[#111827]">
             No matching titles found
           </h3>
-          <p className="text-xs text-slate-400 max-w-md mx-auto mt-1">
+          <p className="text-xs text-[#6B7280] max-w-md mx-auto mt-1">
             No movies or series matched your current combination of filters. Try clearing one of the
             active filter chips or resetting all filters.
           </p>
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-4 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition-colors"
+            className="mt-4 px-4 py-2 rounded-xl bg-[#E11D2E] text-white font-bold text-xs hover:bg-[#C81827] transition-colors"
           >
             Clear All Filters
           </button>
@@ -953,10 +918,10 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
 
           {/* Bottom Load More & Pagination */}
           {totalPages > 1 && (
-            <div className="pt-8 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs text-slate-400">
-                Loaded <strong className="text-white font-mono">{items.length}</strong> of{' '}
-                <strong className="text-white font-mono">{totalResults}</strong> titles (Page {page}{' '}
+            <div className="pt-8 border-t border-[#E5E7EB] flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="text-xs text-[#6B7280]">
+                Loaded <strong className="text-[#111827] font-mono">{items.length}</strong> of{' '}
+                <strong className="text-[#111827] font-mono">{totalResults}</strong> titles (Page {page}{' '}
                 of {totalPages})
               </div>
 
@@ -966,7 +931,7 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
                     type="button"
                     onClick={handleLoadMore}
                     disabled={isLoadingMore}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 transition-all hover:scale-[1.02] disabled:opacity-50"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#E11D2E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-bold text-xs shadow-lg shadow-[#E11D2E]/15 transition-all hover:scale-[1.02] disabled:opacity-50"
                   >
                     {isLoadingMore ? (
                       <>
@@ -987,18 +952,18 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
                     type="button"
                     onClick={() => handleJumpToPage(page - 1)}
                     disabled={page <= 1 || isLoading}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#374151] hover:text-[#111827] hover:bg-[#E5E7EB] disabled:opacity-40 disabled:pointer-events-none transition-colors"
                   >
                     Previous
                   </button>
-                  <span className="px-2 text-xs font-mono text-amber-400 font-semibold tabular-nums">
+                  <span className="px-2 text-xs font-mono text-[#E11D2E] font-semibold tabular-nums">
                     {page} / {totalPages}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleJumpToPage(page + 1)}
                     disabled={page >= totalPages || isLoading}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#374151] hover:text-[#111827] hover:bg-[#E5E7EB] disabled:opacity-40 disabled:pointer-events-none transition-colors"
                   >
                     Next
                   </button>
