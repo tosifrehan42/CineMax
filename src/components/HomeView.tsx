@@ -13,6 +13,15 @@ import {
 import { HeroSpotlight } from './HeroSpotlight';
 import { MediaCarouselRow } from './MediaCarouselRow';
 import { GENRES } from '../data/mediaData';
+import {
+  HeroSpotlightSkeleton,
+  PosterCarouselRowSkeleton,
+} from './ui/Skeletons';
+import {
+  ColdStartStatusPill,
+  RetryConnectionCard,
+} from './ui/EmptyState';
+import { useToast } from './ui/ToastProvider';
 
 const FranchiseModal = React.lazy(() =>
   import('./FranchiseModal').then((m) => ({ default: m.FranchiseModal }))
@@ -209,10 +218,14 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     documentaryItems,
   } = ottRows;
 
+  const toast = useToast();
   const [selectedBrowseGenre, setSelectedBrowseGenre] = useState<string>('Sci-Fi');
   const [activeFranchise, setActiveFranchise] = useState<FranchiseCollection | null>(null);
   const [refreshSeed, setRefreshSeed] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isPriorityLoading, setIsPriorityLoading] = useState(false);
+  const [isColdStartSlow, setIsColdStartSlow] = useState(false);
+  const [catalogueError, setCatalogueError] = useState<string | null>(null);
   const [visibleRowCount, setVisibleRowCount] = useState<number>(
     () => cachedVisibleRowCountByHub[hubMode] || ROW_BATCH_SIZE
   );
@@ -239,6 +252,14 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
 
     let active = true;
     let deferredTimer: ReturnType<typeof setTimeout> | null = null;
+    const coldStartTimer = window.setTimeout(() => {
+      if (active) {
+        setIsColdStartSlow(true);
+      }
+    }, 3500);
+
+    setIsPriorityLoading(true);
+    setCatalogueError(null);
     if (forceRefresh) {
       setIsRefreshing(true);
     }
@@ -253,6 +274,27 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         ]);
 
         if (!active) return;
+
+        window.clearTimeout(coldStartTimer);
+        setIsColdStartSlow(false);
+        setIsPriorityLoading(false);
+
+        const priorityTotal =
+          indiaRes.items.length +
+          topMovRes.items.length +
+          topTvRes.items.length +
+          nowPlayRes.items.length;
+
+        if (priorityTotal === 0) {
+          setCatalogueError(
+            'Could not reach the live catalogue right now. The CineMax server may be waking up.'
+          );
+          if (forceRefresh) {
+            toast.error('Could not refresh catalogue. Please retry.');
+          }
+        } else if (forceRefresh) {
+          toast.success('Catalogue refreshed');
+        }
 
         const priorityFetched = dedupeById([
           ...indiaRes.items,
@@ -374,9 +416,20 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
             }
           }
         }, 120);
-      } catch {
+      } catch (err) {
         if (active) {
+          window.clearTimeout(coldStartTimer);
+          setIsColdStartSlow(false);
+          setIsPriorityLoading(false);
           setIsRefreshing(false);
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Unable to load the latest catalogue from the CineMax server.';
+          setCatalogueError(msg);
+          if (forceRefresh) {
+            toast.error('Failed to refresh catalogue');
+          }
         }
       }
     }
@@ -384,9 +437,10 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
     loadPriorityRows();
     return () => {
       active = false;
+      window.clearTimeout(coldStartTimer);
       if (deferredTimer) clearTimeout(deferredTimer);
     };
-  }, [onRegisterMedia, refreshSeed]);
+  }, [onRegisterMedia, refreshSeed, toast]);
 
   const filterByHub = useMemo(() => {
     return (list: MediaItem[]) => {
@@ -867,27 +921,47 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
 
   return (
     <div className="space-y-7 sm:space-y-10 pb-6 sm:pb-10">
+      {/* Non-blocking Render Cold-Start Status Pill */}
+      {isColdStartSlow && isPriorityLoading && (
+        <div className="flex justify-center sm:justify-start">
+          <ColdStartStatusPill />
+        </div>
+      )}
+
+      {/* Catalogue Retry Card on Network / Cold-Start Failure */}
+      {catalogueError && (
+        <RetryConnectionCard
+          message={catalogueError}
+          isRetrying={isRefreshing || isPriorityLoading}
+          onRetry={() => setRefreshSeed((s) => s + 1)}
+        />
+      )}
+
       {/* 1. Featured Cinematic Hero */}
-      <HeroSpotlight
-        featuredItems={featuredHeroItems}
-        hubMode={hubMode}
-        isInWatchlist={isInWatchlist}
-        onToggleWatchlist={handleHeroToggleWatchlist}
-        onSelectMedia={onSelectMedia}
-        onPlayTrailer={onPlayTrailer}
-      />
+      {featuredHeroItems.length === 0 && isPriorityLoading ? (
+        <HeroSpotlightSkeleton />
+      ) : (
+        <HeroSpotlight
+          featuredItems={featuredHeroItems}
+          hubMode={hubMode}
+          isInWatchlist={isInWatchlist}
+          onToggleWatchlist={handleHeroToggleWatchlist}
+          onSelectMedia={onSelectMedia}
+          onPlayTrailer={onPlayTrailer}
+        />
+      )}
 
       {/* 2. You Might Like — 3-Column Landscape Spotlight Row (Matching Reference Screenshot) */}
       {youMightLikeCards.length > 0 && (
         <section className="space-y-3.5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-['Plus_Jakarta_Sans'] text-lg sm:text-[20px] font-bold text-[#111827] tracking-tight">
+            <h2 className="font-['Plus_Jakarta_Sans'] text-lg sm:text-[20px] font-bold text-[#111827] dark:text-[#f4f4f5] tracking-tight">
               You Might Like
             </h2>
             <button
               type="button"
               onClick={exploreDiscover}
-              className="text-xs sm:text-[13px] font-medium text-[#6B7280] hover:text-[#E11D2E] transition-colors whitespace-nowrap"
+              className="text-xs sm:text-[13px] font-medium text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#E11D2E] dark:hover:text-[#ff6b6b] transition-colors whitespace-nowrap"
             >
               See all
             </button>
@@ -918,7 +992,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                       onSelectMedia(item);
                     }
                   }}
-                  className="group relative aspect-[16/10] w-full overflow-hidden rounded-[20px] bg-[#16191F] shadow-[0_12px_26px_-16px_rgba(17,24,39,0.42)] cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D2E]"
+                  className="group cm-poster-card relative aspect-[16/10] w-full overflow-hidden rounded-[20px] bg-[#16191F] shadow-[0_12px_26px_-16px_rgba(17,24,39,0.42)] hover:shadow-[0_18px_36px_-14px_rgba(17,24,39,0.52)] transition-[transform,box-shadow] duration-[250ms] ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D2E]"
                 >
                   {artUrl && (
                     <img
@@ -926,7 +1000,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                       alt={`${item.title} backdrop`}
                       loading="eager"
                       referrerPolicy="no-referrer"
-                      className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                      className="cm-artwork-zoom will-change-transform absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.04]"
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/90 via-[#0D0F12]/30 to-transparent pointer-events-none" />
@@ -949,7 +1023,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                       }}
                       aria-label={`Watch trailer for ${item.title}`}
                       title={`Watch trailer for ${item.title}`}
-                      className="w-10 h-10 rounded-full bg-[#E11D2E] hover:bg-[#C81827] text-white shadow-lg flex items-center justify-center shrink-0 transition-transform active:scale-95"
+                      className="w-10 h-10 rounded-full bg-[#E11D2E] hover:bg-[#C81827] hover:scale-105 text-white shadow-lg flex items-center justify-center shrink-0 transition-[transform,background-color] duration-150 ease-out active:scale-95"
                     >
                       <Play className="w-4 h-4 fill-white ml-0.5" />
                     </button>
@@ -962,7 +1036,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       )}
 
       {/* Subtle Catalogue Freshness Bar */}
-      <div className="flex items-center justify-between gap-2 px-1 pb-3 border-b border-[#E5E7EB] text-[11px] sm:text-xs text-[#6B7280]">
+      <div className="flex items-center justify-between gap-2 px-1 pb-3 border-b border-[#E5E7EB] dark:border-white/[0.08] text-[11px] sm:text-xs text-[#6B7280] dark:text-[#a1a1aa]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
           <span className="truncate">
@@ -973,7 +1047,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
           type="button"
           onClick={() => setRefreshSeed((s) => s + 1)}
           disabled={isRefreshing}
-          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full bg-white border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB] font-medium shadow-xs transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full bg-white dark:bg-[#1a1d26] border border-[#E5E7EB] dark:border-white/10 text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:border-[#D1D5DB] dark:hover:border-white/20 font-medium shadow-xs transition-colors disabled:opacity-50 shrink-0 whitespace-nowrap"
         >
           <RefreshCw className={`w-3.5 h-3.5 text-[#E11D2E] ${isRefreshing ? 'animate-spin' : ''}`} />
           <span className="hidden min-[380px]:inline">
@@ -984,27 +1058,34 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
       </div>
 
       {/* Progressively Mounted Catalogue Carousels (4 rows per batch) */}
-      {visibleCatalogueRows.map((row) => (
-        <MediaCarouselRow
-          key={row.key}
-          title={row.title}
-          subtitle={row.subtitle}
-          badgeText={row.badgeText}
-          icon={row.icon}
-          items={row.items}
-          isTop10={row.isTop10}
-          isInWatchlist={isInWatchlist}
-          getWatchlistStatus={getWatchlistStatus}
-          onToggleWatchlist={onToggleWatchlist}
-          onUpdateStatus={onUpdateStatus}
-          onRemoveFromWatchlist={onRemoveFromWatchlist}
-          getWatchedEpisodesCount={getWatchedEpisodesCount}
-          onSelectMedia={onSelectMedia}
-          onPlayTrailer={onPlayTrailer}
-          onExploreAll={row.onExploreAll}
-          exploreLabel={row.exploreLabel}
-        />
-      ))}
+      {visibleCatalogueRows.length === 0 && (isPriorityLoading || isRefreshing) ? (
+        <div className="space-y-8">
+          <PosterCarouselRowSkeleton titleWidthClass="w-48" />
+          <PosterCarouselRowSkeleton titleWidthClass="w-40" />
+        </div>
+      ) : (
+        visibleCatalogueRows.map((row) => (
+          <MediaCarouselRow
+            key={row.key}
+            title={row.title}
+            subtitle={row.subtitle}
+            badgeText={row.badgeText}
+            icon={row.icon}
+            items={row.items}
+            isTop10={row.isTop10}
+            isInWatchlist={isInWatchlist}
+            getWatchlistStatus={getWatchlistStatus}
+            onToggleWatchlist={onToggleWatchlist}
+            onUpdateStatus={onUpdateStatus}
+            onRemoveFromWatchlist={onRemoveFromWatchlist}
+            getWatchedEpisodesCount={getWatchedEpisodesCount}
+            onSelectMedia={onSelectMedia}
+            onPlayTrailer={onPlayTrailer}
+            onExploreAll={row.onExploreAll}
+            exploreLabel={row.exploreLabel}
+          />
+        ))
+      )}
 
       {hasMoreRows && (
         <div ref={rowBatchSentinelRef} aria-hidden="true" className="h-4 w-full" />
@@ -1016,11 +1097,11 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Compass className="w-5 h-5 text-[#E11D2E] shrink-0" />
-              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] tracking-tight">
+              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] dark:text-[#f4f4f5] tracking-tight">
                 Browse by Genre
               </h2>
             </div>
-            <p className="text-[11px] sm:text-xs text-[#6B7280] mt-0.5 line-clamp-1 sm:line-clamp-none">
+            <p className="text-[11px] sm:text-xs text-[#6B7280] dark:text-[#a1a1aa] mt-0.5 line-clamp-1 sm:line-clamp-none">
               Filter instant genre spotlights or open the full multi-filter Explore workspace
             </p>
           </div>
@@ -1050,10 +1131,10 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                 key={genre}
                 type="button"
                 onClick={() => setSelectedBrowseGenre(genre)}
-                className={`min-h-[36px] sm:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] whitespace-nowrap shrink-0 border ${
+                className={`min-h-[36px] sm:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap shrink-0 border ${
                   active
                     ? 'bg-[#E11D2E] border-[#E11D2E] text-white shadow-sm'
-                    : 'bg-white border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB]'
+                    : 'bg-white dark:bg-[#1a1d26] border-[#E5E7EB] dark:border-white/10 text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:border-[#D1D5DB] dark:hover:border-white/20'
                 }`}
               >
                 {genre}
@@ -1062,18 +1143,20 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
           })}
         </div>
 
-        <MediaCarouselRow
-          title={`${selectedBrowseGenre} Spotlight`}
-          items={genreRowItems}
-          isInWatchlist={isInWatchlist}
-          getWatchlistStatus={getWatchlistStatus}
-          onToggleWatchlist={onToggleWatchlist}
-          onUpdateStatus={onUpdateStatus}
-          onRemoveFromWatchlist={onRemoveFromWatchlist}
-          getWatchedEpisodesCount={getWatchedEpisodesCount}
-          onSelectMedia={onSelectMedia}
-          onPlayTrailer={onPlayTrailer}
-        />
+        <div key={selectedBrowseGenre} className="cm-view-enter">
+          <MediaCarouselRow
+            title={`${selectedBrowseGenre} Spotlight`}
+            items={genreRowItems}
+            isInWatchlist={isInWatchlist}
+            getWatchlistStatus={getWatchlistStatus}
+            onToggleWatchlist={onToggleWatchlist}
+            onUpdateStatus={onUpdateStatus}
+            onRemoveFromWatchlist={onRemoveFromWatchlist}
+            getWatchedEpisodesCount={getWatchedEpisodesCount}
+            onSelectMedia={onSelectMedia}
+            onPlayTrailer={onPlayTrailer}
+          />
+        </div>
       </section>
 
       {/* Franchise Collections / Watch Order */}
@@ -1082,11 +1165,11 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <Layers className="w-5 h-5 text-[#E11D2E] shrink-0" />
-              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] tracking-tight">
+              <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] dark:text-[#f4f4f5] tracking-tight">
                 Franchise Collections &amp; Watch Orders
               </h2>
             </div>
-            <p className="text-[11px] sm:text-xs text-[#6B7280] mt-0.5">
+            <p className="text-[11px] sm:text-xs text-[#6B7280] dark:text-[#a1a1aa] mt-0.5">
               Curated chronological and release-order guides with saga completion tracking
             </p>
           </div>
@@ -1111,13 +1194,13 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                     setActiveFranchise(franchise);
                   }
                 }}
-                className="group relative overflow-hidden rounded-[20px] bg-[#16191F] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between p-4 sm:p-5 min-h-[188px] sm:min-h-[206px] shadow-[0_12px_26px_-18px_rgba(17,24,39,0.45)]"
+                className="group cm-poster-card relative overflow-hidden rounded-[20px] bg-[#16191F] transition-[transform,box-shadow] duration-[250ms] ease-out cursor-pointer flex flex-col justify-between p-4 sm:p-5 min-h-[188px] sm:min-h-[206px] shadow-[0_12px_26px_-18px_rgba(17,24,39,0.45)] hover:shadow-[0_18px_38px_-14px_rgba(17,24,39,0.55)]"
               >
                 <img
                   src={franchise.backdropUrl}
                   alt={franchise.title}
                   loading="lazy"
-                  className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-50 transition-opacity duration-200"
+                  className="cm-artwork-zoom will-change-transform absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-55 group-hover:scale-[1.04]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/95 via-[#0D0F12]/72 to-[#0D0F12]/38" />
 

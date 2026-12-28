@@ -1,15 +1,41 @@
 <!doctype html>
-<html lang="en" style="background-color: #EAECEF; color: #111827;">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CineMax - Movie & TV Discovery, Checklist & Journal</title>
-    <meta name="description" content="A modern, light-mode movie and TV show discovery platform with personal checklists, episode tracking, viewing journals, and curated watch orders." />
+    <meta name="description" content="A modern movie and TV show discovery platform with personal checklists, episode tracking, viewing journals, and curated watch orders." />
     <meta property="og:title" content="CineMax - Movie & TV Discovery, Checklist & Journal" />
-    <meta property="og:description" content="A modern, light-mode movie and TV show discovery platform with personal checklists, episode tracking, viewing journals, and curated watch orders." />
+    <meta property="og:description" content="A modern movie and TV show discovery platform with personal checklists, episode tracking, viewing journals, and curated watch orders." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#FFFFFF" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('cinemax-theme') || 'light';
+          var isDark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (isDark) {
+            root.classList.add('dark');
+            root.style.colorScheme = 'dark';
+            root.style.backgroundColor = '#090a0e';
+            root.style.color = '#f4f4f5';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#111218');
+          } else {
+            root.classList.remove('dark');
+            root.style.colorScheme = 'light';
+            root.style.backgroundColor = '#EAECEF';
+            root.style.color = '#111827';
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -23,7 +49,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-[#EAECEF] text-[#111827] antialiased selection:bg-[#E11D2E]/15 selection:text-[#B91C1C]" style="background-color: #EAECEF; color: #111827; margin: 0;">
+  <body class="bg-[#EAECEF] dark:bg-[#090a0e] text-[#111827] dark:text-[#f4f4f5] antialiased selection:bg-[#E11D2E]/15 selection:text-[#B91C1C] dark:selection:text-[#ff8787]" style="margin: 0;">
     <div id="root"></div>
     <script>
       (function () {

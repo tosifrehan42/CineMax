@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { HomeHubMode, MediaItem, TabView, UserProfile } from '../types';
 import { PWAInstallButton } from './OfflineStatusBanner';
 import { usePWAStatus } from '../hooks/usePWAStatus';
+import { useTheme } from '../hooks/useTheme';
+import { CINEMATIC_EASE, useCinematicMotion } from '../utils/motionSystem';
 import {
   Search,
   Home,
@@ -27,6 +29,8 @@ import {
   RefreshCw,
   Calendar,
   Play,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export interface SidebarContinueItem {
@@ -75,6 +79,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
     onToggleNotifications,
     onOpenAdmin,
   }) => {
+    const { isDark, toggleTheme } = useTheme();
     const primaryLinks: Array<{
       id: TabView;
       label: string;
@@ -204,14 +209,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
               key={link.id}
               type="button"
               onClick={link.onClick}
-              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
                 link.active
-                  ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
-                  : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                  ? 'text-[#E11D2E] dark:text-[#ff6b6b] font-semibold bg-[#FEF2F2] dark:bg-[#DC2626]/15'
+                  : 'text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
-                <span className={link.active ? 'text-[#E11D2E]' : 'text-[#4B5563]'}>
+                <span className={link.active ? 'text-[#E11D2E] dark:text-[#ff6b6b]' : 'text-[#4B5563] dark:text-[#a1a1aa]'}>
                   {link.icon}
                 </span>
                 <span className="truncate">{link.label}</span>
@@ -219,7 +224,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
               {link.active ? (
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E11D2E] shrink-0" aria-hidden="true" />
               ) : link.count !== undefined ? (
-                <span className="text-[11px] font-mono tabular-nums text-[#6B7280] bg-[#F3F4F6] px-1.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-mono tabular-nums text-[#6B7280] dark:text-[#a1a1aa] bg-[#F3F4F6] dark:bg-white/[0.08] px-1.5 py-0.5 rounded-full">
                   {link.count > 99 ? '99+' : link.count}
                 </span>
               ) : null}
@@ -228,7 +233,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
         </nav>
 
         {/* Divider */}
-        <div className="my-5 border-t border-[#E5E7EB]" />
+        <div className="my-5 border-t border-[#E5E7EB] dark:border-white/[0.08]" />
 
         {/* Account Links */}
         <nav className="flex flex-col gap-1">
@@ -237,26 +242,64 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
               key={link.id}
               type="button"
               onClick={link.onClick}
-              className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap ${
+              className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
                 link.active
-                  ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
-                  : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                  ? 'text-[#E11D2E] dark:text-[#ff6b6b] font-semibold bg-[#FEF2F2] dark:bg-[#DC2626]/15'
+                  : 'text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white'
               }`}
             >
-              <span className={link.active ? 'text-[#E11D2E]' : 'text-[#4B5563]'}>
+              <span className={link.active ? 'text-[#E11D2E] dark:text-[#ff6b6b]' : 'text-[#4B5563] dark:text-[#a1a1aa]'}>
                 {link.icon}
               </span>
               <span>{link.label}</span>
             </button>
           ))}
+
+          {/* Compact Light / Dark Mode Switch */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            role="switch"
+            aria-checked={isDark}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap cursor-pointer"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="relative w-[18px] h-[18px] text-[#4B5563] dark:text-[#a1a1aa] shrink-0 flex items-center justify-center">
+                <Sun
+                  className={`w-[18px] h-[18px] absolute transition-[transform,opacity] duration-200 ease-out ${
+                    isDark ? 'opacity-0 rotate-90 scale-75' : 'opacity-100 rotate-0 scale-100'
+                  }`}
+                />
+                <Moon
+                  className={`w-[18px] h-[18px] absolute transition-[transform,opacity] duration-200 ease-out ${
+                    isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75'
+                  }`}
+                />
+              </span>
+              <span className="truncate">{isDark ? 'Dark Mode' : 'Light Mode'}</span>
+            </span>
+            <span
+              className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors duration-200 shrink-0 ${
+                isDark ? 'bg-[#DC2626]' : 'bg-[#D1D5DB]'
+              }`}
+              aria-hidden="true"
+            >
+              <span
+                className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform duration-200 ease-out ${
+                  isDark ? 'translate-x-4' : 'translate-x-0'
+                }`}
+              />
+            </span>
+          </button>
         </nav>
 
         {/* Divider */}
-        <div className="my-5 border-t border-[#E5E7EB]" />
+        <div className="my-5 border-t border-[#E5E7EB] dark:border-white/[0.08]" />
 
         {/* Tools Section (Relocated from Desktop Floating Dock) */}
         <div className="space-y-2">
-          <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight px-1">
+          <h2 className="text-[13px] font-semibold text-[#111827] dark:text-[#f4f4f5] tracking-tight px-1">
             Tools
           </h2>
           <nav aria-label="Utility tools" className="flex flex-col gap-1">
@@ -268,14 +311,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
                 title={tool.label}
                 aria-label={tool.label}
                 data-notifications-trigger={tool.isNotificationsTrigger ? 'true' : undefined}
-                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap text-left cursor-pointer ${
                   tool.active
-                    ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
-                    : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                    ? 'text-[#E11D2E] dark:text-[#ff6b6b] font-semibold bg-[#FEF2F2] dark:bg-[#DC2626]/15'
+                    : 'text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <span className={tool.active ? 'text-[#E11D2E] shrink-0' : 'text-[#4B5563] shrink-0'}>
+                  <span className={tool.active ? 'text-[#E11D2E] dark:text-[#ff6b6b] shrink-0' : 'text-[#4B5563] dark:text-[#a1a1aa] shrink-0'}>
                     {tool.icon}
                   </span>
                   <span className="truncate">{tool.label}</span>
@@ -292,19 +335,19 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
         </div>
 
         {/* Divider */}
-        <div className="my-5 border-t border-[#E5E7EB]" />
+        <div className="my-5 border-t border-[#E5E7EB] dark:border-white/[0.08]" />
 
         {/* Continue Watching (Real Viewing Progress Data) */}
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight">
+            <h2 className="text-[13px] font-semibold text-[#111827] dark:text-[#f4f4f5] tracking-tight">
               Continue watching
             </h2>
             {continueWatchingItems.length > 0 && (
               <button
                 type="button"
                 onClick={() => onTabChange('watchlist')}
-                className="text-[11px] font-medium text-[#6B7280] hover:text-[#E11D2E] transition-colors"
+                className="text-[11px] font-medium text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#E11D2E] transition-colors"
               >
                 All
               </button>
@@ -312,8 +355,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
           </div>
 
           {continueWatchingItems.length === 0 ? (
-            <p className="text-[11.5px] leading-relaxed text-[#6B7280] px-1">
-              Mark a film or show as <span className="font-medium text-[#374151]">Watching</span> to track your progress here.
+            <p className="text-[11.5px] leading-relaxed text-[#6B7280] dark:text-[#a1a1aa] px-1">
+              Mark a film or show as <span className="font-medium text-[#374151] dark:text-[#e4e4e7]">Watching</span> to track your progress here.
             </p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -325,9 +368,9 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
                     type="button"
                     onClick={() => onSelectMedia(media)}
                     title={`Open ${media.title} details`}
-                    className="group w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] transition-colors text-left"
+                    className="group w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] transition-colors text-left"
                   >
-                    <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#EAECEF] border border-[#E5E7EB] shrink-0">
+                    <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#EAECEF] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/10 shrink-0">
                       {thumb ? (
                         <img
                           src={thumb}
@@ -339,14 +382,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
                       ) : null}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-semibold text-[#111827] truncate group-hover:text-[#E11D2E] transition-colors">
+                      <div className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] truncate group-hover:text-[#E11D2E] dark:group-hover:text-[#ff6b6b] transition-colors">
                         {media.title}
                       </div>
-                      <div className="text-[10.5px] font-medium text-[#6B7280] tabular-nums truncate">
+                      <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-[#a1a1aa] tabular-nums truncate">
                         {progressLabel}
                       </div>
                     </div>
-                    <span className="w-5 h-5 rounded-full flex items-center justify-center text-[#111827] group-hover:text-[#E11D2E] transition-colors shrink-0">
+                    <span className="w-5 h-5 rounded-full flex items-center justify-center text-[#111827] dark:text-[#d4d4d8] group-hover:text-[#E11D2E] transition-colors shrink-0">
                       <Play className="w-2.5 h-2.5 fill-current" />
                     </span>
                   </button>
@@ -428,6 +471,17 @@ const NavbarComponent: React.FC<NavbarProps> = ({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [internalNotifOpen, setInternalNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
+  const { prefersReducedMotion } = useCinematicMotion();
+  const shortcutHintLabel = React.useMemo(() => {
+    if (typeof navigator === 'undefined') return 'Ctrl K';
+    const platform =
+      (navigator as any).userAgentData?.platform ||
+      navigator.platform ||
+      navigator.userAgent ||
+      '';
+    return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘K' : 'Ctrl K';
+  }, []);
 
   const notifOpen = externalNotifOpen !== undefined ? externalNotifOpen : internalNotifOpen;
   const setNotifOpen = (next: boolean) => {
@@ -531,23 +585,23 @@ const NavbarComponent: React.FC<NavbarProps> = ({
   const renderNotificationsBody = () => (
     <div className="space-y-3">
       {/* Real Sync & Offline Status Card */}
-      <div className="rounded-2xl bg-[#F5F6F8] border border-[#E5E7EB] p-3 flex items-center justify-between gap-3">
+      <div className="rounded-2xl bg-[#F5F6F8] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/10 p-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           {!isOnline ? (
-            <span className="w-8 h-8 rounded-full bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-[#FEF2F2] dark:bg-[#DC2626]/20 text-[#DC2626] dark:text-[#ff6b6b] flex items-center justify-center shrink-0">
               <WifiOff className="w-4 h-4" />
             </span>
           ) : isSyncing ? (
-            <span className="w-8 h-8 rounded-full bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-[#EFF6FF] dark:bg-sky-500/20 text-[#2563EB] dark:text-sky-300 flex items-center justify-center shrink-0">
               <RefreshCw className="w-4 h-4 animate-spin" />
             </span>
           ) : (
-            <span className="w-8 h-8 rounded-full bg-[#F0FDF4] text-[#16A34A] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-[#F0FDF4] dark:bg-emerald-500/20 text-[#16A34A] dark:text-emerald-300 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
           )}
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#111827] truncate">
+            <div className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] truncate">
               {!isOnline
                 ? 'Offline Mode Active'
                 : isSyncing
@@ -556,7 +610,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                 ? `${pendingSyncCount} Pending Sync`
                 : 'Cloud Synced'}
             </div>
-            <div className="text-[11px] text-[#6B7280] tabular-nums truncate">
+            <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] tabular-nums truncate">
               {cacheStats.watchlistTitlesCached} cached checklist titles
             </div>
           </div>
@@ -566,7 +620,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
             type="button"
             onClick={onManualSync}
             disabled={isSyncing}
-            className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-semibold text-[#111827] transition-colors shrink-0 disabled:opacity-50"
+            className="px-2.5 py-1.5 rounded-full bg-white dark:bg-[#161820] hover:bg-[#F3F4F6] dark:hover:bg-[#2a2e3d] border border-[#E5E7EB] dark:border-white/10 text-[11px] font-semibold text-[#111827] dark:text-[#f4f4f5] transition-colors shrink-0 disabled:opacity-50"
           >
             Sync
           </button>
@@ -576,17 +630,17 @@ const NavbarComponent: React.FC<NavbarProps> = ({
       {/* Real Upcoming / Recent Releases */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#a1a1aa] flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-[#E11D2E]" />
             Recent &amp; Upcoming
           </span>
-          <span className="text-[10.5px] font-mono text-[#9CA3AF] tabular-nums">
+          <span className="text-[10.5px] font-mono text-[#9CA3AF] dark:text-[#71717a] tabular-nums">
             {upcomingNotifications.length}
           </span>
         </div>
 
         {upcomingNotifications.length === 0 ? (
-          <p className="text-xs text-[#6B7280] px-1 py-2">
+          <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa] px-1 py-2">
             No upcoming titles loaded yet. Browse Explore to load fresh releases.
           </p>
         ) : (
@@ -601,9 +655,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                     setNotifOpen(false);
                     onSelectMedia?.(item);
                   }}
-                  className="w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] transition-colors text-left"
                 >
-                  <div className="w-9 h-12 rounded-lg overflow-hidden bg-[#EAECEF] border border-[#E5E7EB] shrink-0">
+                  <div className="w-9 h-12 rounded-lg overflow-hidden bg-[#EAECEF] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/10 shrink-0">
                     {thumb && (
                       <img
                         src={thumb}
@@ -615,15 +669,15 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-semibold text-[#111827] truncate">
+                    <div className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] truncate">
                       {item.title}
                     </div>
-                    <div className="text-[11px] text-[#6B7280] truncate tabular-nums">
+                    <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate tabular-nums">
                       {item.year} · {item.type === 'movie' ? 'Movie' : 'Series'}
                       {item.rating > 0 ? ` · TMDB ${item.rating.toFixed(1)}` : ''}
                     </div>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] dark:text-[#71717a] shrink-0" />
                 </button>
               );
             })}
@@ -638,19 +692,19 @@ const NavbarComponent: React.FC<NavbarProps> = ({
 
   return (
     <>
-      {/* ===== DESKTOP HORIZONTAL TOP BAR (Inside White Rounded Shell) ===== */}
+      {/* ===== DESKTOP HORIZONTAL TOP BAR (Inside Rounded Shell) ===== */}
       <header className="hidden lg:flex items-center justify-between gap-4 px-6 pt-5 pb-3 shrink-0 relative z-30">
-        {/* Left: Rounded White Search Pill */}
+        {/* Left: Rounded Search Pill */}
         <button
           type="button"
           onClick={onQuickSearchClick}
-          className="flex items-center gap-2.5 w-[220px] xl:w-[270px] h-10 px-4 rounded-full bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-[#6B7280] hover:text-[#111827] text-sm shadow-xs transition-colors shrink-0"
+          className="flex items-center gap-2.5 w-[220px] xl:w-[270px] h-10 px-4 rounded-full bg-white dark:bg-[#1a1c26] border border-[#E5E7EB] dark:border-white/10 hover:border-[#D1D5DB] dark:hover:border-white/20 text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-white text-sm shadow-xs transition-colors shrink-0"
           aria-label="Search movies, series, and directors"
         >
-          <Search className="w-4 h-4 text-[#6B7280] shrink-0" />
+          <Search className="w-4 h-4 text-[#6B7280] dark:text-[#a1a1aa] shrink-0" />
           <span className="truncate flex-1 text-left">Search</span>
-          <kbd className="text-[10px] font-mono text-[#9CA3AF] bg-[#F3F4F6] px-1.5 py-0.5 rounded border border-[#E5E7EB]">
-            ⌘K
+          <kbd className="text-[10px] font-mono text-[#9CA3AF] dark:text-[#71717a] bg-[#F3F4F6] dark:bg-white/[0.07] px-1.5 py-0.5 rounded border border-[#E5E7EB] dark:border-white/10 shrink-0 whitespace-nowrap">
+            {shortcutHintLabel}
           </kbd>
         </button>
 
@@ -664,7 +718,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                 ? 'bg-[#E11D2E] text-white shadow-sm shadow-[#E11D2E]/30'
                 : currentTab === 'home' && homeHubMode === 'all'
                 ? 'bg-[#E11D2E] text-white shadow-sm shadow-[#E11D2E]/30'
-                : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+                : 'text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:bg-[#EAECEF]/70 dark:hover:bg-white/[0.08]'
             }`}
           >
             Movies
@@ -676,7 +730,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
             className={`px-3.5 py-2 rounded-full text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 ${
               isSeriesActive
                 ? 'bg-[#E11D2E] text-white font-semibold shadow-sm shadow-[#E11D2E]/30'
-                : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+                : 'text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:bg-[#EAECEF]/70 dark:hover:bg-white/[0.08]'
             }`}
           >
             TV Series
@@ -692,7 +746,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                 className={`px-3.5 py-2 rounded-full text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[#E11D2E] text-white font-semibold shadow-sm shadow-[#E11D2E]/30'
-                    : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+                    : 'text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:bg-[#EAECEF]/70 dark:hover:bg-white/[0.08]'
                 }`}
               >
                 {genre}
@@ -708,8 +762,8 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               aria-expanded={moreMenuOpen}
               className={`flex items-center gap-1 px-3 py-2 rounded-full text-[13.5px] font-medium transition-colors whitespace-nowrap ${
                 moreMenuOpen
-                  ? 'bg-[#EAECEF] text-[#111827]'
-                  : 'text-[#374151] hover:text-[#111827] hover:bg-[#EAECEF]/70'
+                  ? 'bg-[#EAECEF] dark:bg-white/10 text-[#111827] dark:text-white'
+                  : 'text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:bg-[#EAECEF]/70 dark:hover:bg-white/[0.08]'
               }`}
             >
               <span>More</span>
@@ -717,8 +771,8 @@ const NavbarComponent: React.FC<NavbarProps> = ({
             </button>
 
             {moreMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E5E7EB] shadow-xl p-2 z-50">
-                <div className="px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              <div className="cm-popover-enter origin-top-right absolute right-0 mt-2 w-56 rounded-2xl bg-white dark:bg-[#161820] border border-[#E5E7EB] dark:border-white/10 shadow-xl p-2 z-50">
+                <div className="px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#a1a1aa]">
                   Browse Genres
                 </div>
                 <div className="grid grid-cols-2 gap-1 mb-2">
@@ -727,20 +781,20 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       key={genre}
                       type="button"
                       onClick={() => handleGenrePick(genre)}
-                      className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#374151] hover:bg-[#FEF2F2] hover:text-[#E11D2E] transition-colors whitespace-nowrap"
+                      className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#374151] dark:text-[#d4d4d8] hover:bg-[#FEF2F2] dark:hover:bg-[#DC2626]/15 hover:text-[#E11D2E] dark:hover:text-[#ff6b6b] transition-colors whitespace-nowrap"
                     >
                       {genre}
                     </button>
                   ))}
                 </div>
-                <div className="border-t border-[#E5E7EB] pt-1.5 flex flex-col gap-0.5">
+                <div className="border-t border-[#E5E7EB] dark:border-white/10 pt-1.5 flex flex-col gap-0.5">
                   <button
                     type="button"
                     onClick={() => {
                       setMoreMenuOpen(false);
                       onTabChange('home', 'all');
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#111827] hover:bg-[#F5F6F8] transition-colors"
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] transition-colors"
                   >
                     All Home Titles
                   </button>
@@ -750,7 +804,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setMoreMenuOpen(false);
                       onTabChange('discover');
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#4B5563] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors"
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#4B5563] dark:text-[#a1a1aa] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-colors"
                   >
                     Open Full Explorer
                   </button>
@@ -769,22 +823,22 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               onClick={() => setNotifOpen(!notifOpen)}
               aria-label="Upcoming releases and sync alerts"
               aria-expanded={notifOpen}
-              className="relative w-10 h-10 rounded-full bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] text-[#374151] hover:text-[#111827] flex items-center justify-center shadow-xs transition-colors"
+              className="relative w-10 h-10 rounded-full bg-white dark:bg-[#1a1c26] border border-[#E5E7EB] dark:border-white/10 hover:border-[#D1D5DB] dark:hover:border-white/20 text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white flex items-center justify-center shadow-xs transition-colors"
             >
               <Bell className="w-[18px] h-[18px]" />
               {hasAlertDot && (
-                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E11D2E] ring-2 ring-white" />
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E11D2E] ring-2 ring-white dark:ring-[#1a1c26]" />
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-3xl bg-white border border-[#E5E7EB] shadow-2xl p-4 z-50">
+              <div className="cm-popover-enter origin-top-right absolute right-0 mt-2 w-80 rounded-3xl bg-white dark:bg-[#161820] border border-[#E5E7EB] dark:border-white/10 shadow-2xl p-4 z-50">
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold text-[#111827]">Alerts &amp; Sync</h3>
+                  <h3 className="text-sm font-bold text-[#111827] dark:text-[#f4f4f5]">Alerts &amp; Sync</h3>
                   <button
                     type="button"
                     onClick={() => setNotifOpen(false)}
-                    className="p-1 rounded-full text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+                    className="p-1 rounded-full text-[#6B7280] dark:text-[#a1a1aa] hover:bg-[#F3F4F6] dark:hover:bg-white/10 hover:text-[#111827] dark:hover:text-white"
                     aria-label="Close alerts"
                   >
                     <X className="w-4 h-4" />
@@ -801,32 +855,32 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => setProfileMenuOpen((prev) => !prev)}
               aria-expanded={profileMenuOpen}
-              className="flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-full bg-white border border-[#E5E7EB] hover:border-[#D1D5DB] shadow-xs transition-colors max-w-[190px]"
+              className="flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-full bg-white dark:bg-[#1a1c26] border border-[#E5E7EB] dark:border-white/10 hover:border-[#D1D5DB] dark:hover:border-white/20 shadow-xs transition-colors max-w-[190px]"
             >
               {showAvatarImg ? (
                 <img
                   src={userProfile!.avatarUrl!}
                   alt={displayName}
                   onError={() => setAvatarLoadError(true)}
-                  className="w-7 h-7 rounded-full object-cover border border-[#E5E7EB] shrink-0"
+                  className="w-7 h-7 rounded-full object-cover border border-[#E5E7EB] dark:border-white/15 shrink-0"
                 />
               ) : (
-                <span className="w-7 h-7 rounded-full bg-[#111827] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[#111827] dark:bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                   {avatarInitials || 'U'}
                 </span>
               )}
-              <span className="text-[13px] font-semibold text-[#111827] truncate">
+              <span className="text-[13px] font-semibold text-[#111827] dark:text-[#f4f4f5] truncate">
                 {displayName}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280] shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280] dark:text-[#a1a1aa] shrink-0" />
             </button>
 
             {profileMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E5E7EB] shadow-xl p-1.5 z-50">
-                <div className="px-3 py-2 border-b border-[#E5E7EB] mb-1">
-                  <div className="text-xs font-bold text-[#111827] truncate">{displayName}</div>
+              <div className="cm-popover-enter origin-top-right absolute right-0 mt-2 w-56 rounded-2xl bg-white dark:bg-[#161820] border border-[#E5E7EB] dark:border-white/10 shadow-xl p-1.5 z-50">
+                <div className="px-3 py-2 border-b border-[#E5E7EB] dark:border-white/10 mb-1">
+                  <div className="text-xs font-bold text-[#111827] dark:text-[#f4f4f5] truncate">{displayName}</div>
                   {userEmail && (
-                    <div className="text-[11px] text-[#6B7280] truncate">{userEmail}</div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate">{userEmail}</div>
                   )}
                 </div>
 
@@ -836,9 +890,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                     setProfileMenuOpen(false);
                     onTabChange('profile');
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F5F6F8] hover:text-[#111827]"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white"
                 >
-                  <User className="w-3.5 h-3.5 text-[#6B7280]" />
+                  <User className="w-3.5 h-3.5 text-[#6B7280] dark:text-[#a1a1aa]" />
                   <span>Profile &amp; Journal</span>
                 </button>
 
@@ -849,9 +903,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setProfileMenuOpen(false);
                       onOpenChangePassword();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F5F6F8] hover:text-[#111827]"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white"
                   >
-                    <KeyRound className="w-3.5 h-3.5 text-[#6B7280]" />
+                    <KeyRound className="w-3.5 h-3.5 text-[#6B7280] dark:text-[#a1a1aa]" />
                     <span>Change Password</span>
                   </button>
                 )}
@@ -863,14 +917,14 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setProfileMenuOpen(false);
                       onTabChange('admin');
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] hover:bg-[#F5F6F8] hover:text-[#111827]"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#374151] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-[#E11D2E]" />
                     <span>Admin Console</span>
                   </button>
                 )}
 
-                <div className="my-1 border-t border-[#E5E7EB]" />
+                <div className="my-1 border-t border-[#E5E7EB] dark:border-white/10" />
 
                 {isAuthenticated && onSignOut ? (
                   <button
@@ -879,7 +933,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setProfileMenuOpen(false);
                       onSignOut();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2]"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#DC2626] dark:text-[#ff6b6b] hover:bg-[#FEF2F2] dark:hover:bg-[#DC2626]/15"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
@@ -891,7 +945,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setProfileMenuOpen(false);
                       onOpenAuthModal?.('signin');
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#E11D2E] hover:bg-[#FEF2F2]"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#E11D2E] dark:text-[#ff6b6b] hover:bg-[#FEF2F2] dark:hover:bg-[#DC2626]/15"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>Sign In</span>
@@ -904,7 +958,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
       </header>
 
       {/* ===== MOBILE & TABLET COMPACT HEADER (< lg) ===== */}
-      <header className="lg:hidden sticky top-0 z-40 cm-glass-nav border-b border-[#E5E7EB] px-3 min-[380px]:px-4 pt-[calc(var(--cm-safe-top)+0.5rem)] pb-2">
+      <header className="lg:hidden sticky top-0 z-40 cm-glass-nav border-b border-[#E5E7EB] dark:border-white/[0.08] px-3 min-[380px]:px-4 pt-[calc(var(--cm-safe-top)+0.5rem)] pb-2">
         <div className="flex items-center justify-between gap-2 h-10">
           <button
             type="button"
@@ -919,7 +973,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               type="button"
               onClick={onQuickSearchClick}
               aria-label="Search"
-              className="w-10 h-10 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-full bg-[#F3F4F6] dark:bg-white/[0.08] hover:bg-[#E5E7EB] dark:hover:bg-white/[0.14] text-[#111827] dark:text-[#f4f4f5] flex items-center justify-center transition-colors"
             >
               <Search className="w-4 h-4" />
             </button>
@@ -928,11 +982,11 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => setNotifOpen(!notifOpen)}
               aria-label="Alerts & Sync"
-              className="relative w-10 h-10 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] flex items-center justify-center transition-colors"
+              className="relative w-10 h-10 rounded-full bg-[#F3F4F6] dark:bg-white/[0.08] hover:bg-[#E5E7EB] dark:hover:bg-white/[0.14] text-[#111827] dark:text-[#f4f4f5] flex items-center justify-center transition-colors"
             >
               <Bell className="w-4 h-4" />
               {hasAlertDot && (
-                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E11D2E] ring-2 ring-[#F3F4F6]" />
+                <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E11D2E] ring-2 ring-[#F3F4F6] dark:ring-[#1c1f29]" />
               )}
             </button>
 
@@ -940,7 +994,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => onTabChange('profile')}
               aria-label="Profile"
-              className="w-9 h-9 rounded-full overflow-hidden border border-[#E5E7EB] bg-[#111827] text-white text-[11px] font-bold flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-full overflow-hidden border border-[#E5E7EB] dark:border-white/15 bg-[#111827] dark:bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0"
             >
               {showAvatarImg ? (
                 <img
@@ -961,7 +1015,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                 aria-label="Open menu and tools"
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-side-drawer"
-                className="w-10 h-10 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] flex items-center justify-center transition-colors"
+                className="w-10 h-10 rounded-full bg-[#F3F4F6] dark:bg-white/[0.08] hover:bg-[#E5E7EB] dark:hover:bg-white/[0.14] text-[#111827] dark:text-[#f4f4f5] flex items-center justify-center transition-colors"
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
@@ -971,7 +1025,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
 
         {/* Home Hub Segmented Row (All, Movies, TV Series) */}
         {currentTab === 'home' && (
-          <div className="grid grid-cols-3 gap-1 p-1 mt-2 rounded-full bg-[#EAECEF] border border-[#E5E7EB]">
+          <div className="grid grid-cols-3 gap-1 p-1 mt-2 rounded-full bg-[#EAECEF] dark:bg-white/[0.07] border border-[#E5E7EB] dark:border-white/10">
             {(
               [
                 { id: 'all', label: 'All Titles' },
@@ -985,10 +1039,10 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                   key={hub.id}
                   type="button"
                   onClick={() => onTabChange('home', hub.id)}
-                  className={`min-h-[34px] rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`min-h-[34px] rounded-full text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
                     active
                       ? 'bg-[#E11D2E] text-white shadow-sm'
-                      : 'text-[#4B5563] hover:text-[#111827]'
+                      : 'text-[#4B5563] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-white'
                   }`}
                 >
                   {hub.label}
@@ -1011,7 +1065,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               transition={{ duration: 0.18 }}
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
-              className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+              className="absolute inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px]"
             />
 
             {/* Slide-Over Panel */}
@@ -1021,11 +1075,11 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label="Menu and tools"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              className="relative w-[min(86vw,300px)] h-full bg-white shadow-2xl border-l border-[#E5E7EB] flex flex-col pt-[calc(var(--cm-safe-top)+1.25rem)] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: CINEMATIC_EASE }}
+              className="relative w-[min(86vw,300px)] h-full bg-white dark:bg-[#14161e] shadow-2xl border-l border-[#E5E7EB] dark:border-white/10 flex flex-col pt-[calc(var(--cm-safe-top)+1.25rem)] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               {/* Drawer Header */}
               <div className="flex items-center justify-between gap-3 mb-5 shrink-0">
@@ -1036,7 +1090,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close menu"
-                  className="w-9 h-9 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] hover:text-[#111827] flex items-center justify-center transition-colors shrink-0"
+                  className="w-9 h-9 rounded-full bg-[#F3F4F6] dark:bg-white/[0.08] hover:bg-[#E5E7EB] dark:hover:bg-white/[0.14] text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white flex items-center justify-center transition-colors shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1044,7 +1098,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
 
               {/* Tools Section */}
               <div className="space-y-2">
-                <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight px-1">
+                <h2 className="text-[13px] font-semibold text-[#111827] dark:text-[#f4f4f5] tracking-tight px-1">
                   Tools
                 </h2>
                 <nav aria-label="Mobile utility tools" className="flex flex-col gap-1">
@@ -1054,9 +1108,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setMobileMenuOpen(false);
                       onOpenSurprise();
                     }}
-                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-colors whitespace-nowrap text-left min-h-[44px]"
                   >
-                    <Dice5 className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                    <Dice5 className="w-[18px] h-[18px] text-[#4B5563] dark:text-[#a1a1aa] shrink-0" />
                     <span className="truncate">Surprise Me</span>
                   </button>
 
@@ -1068,14 +1122,14 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                     }}
                     className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left min-h-[44px] ${
                       currentTab === 'estimator'
-                        ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
-                        : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                        ? 'text-[#E11D2E] dark:text-[#ff6b6b] font-semibold bg-[#FEF2F2] dark:bg-[#DC2626]/15'
+                        : 'text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
                       <HardDrive
                         className={`w-[18px] h-[18px] shrink-0 ${
-                          currentTab === 'estimator' ? 'text-[#E11D2E]' : 'text-[#4B5563]'
+                          currentTab === 'estimator' ? 'text-[#E11D2E] dark:text-[#ff6b6b]' : 'text-[#4B5563] dark:text-[#a1a1aa]'
                         }`}
                       />
                       <span className="truncate">Quality &amp; Size Estimator</span>
@@ -1092,9 +1146,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onOpenImportCompleted();
                       }}
-                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-colors whitespace-nowrap text-left min-h-[44px]"
                     >
-                      <UploadCloud className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                      <UploadCloud className="w-[18px] h-[18px] text-[#4B5563] dark:text-[#a1a1aa] shrink-0" />
                       <span className="truncate">Import Completed List</span>
                     </button>
                   )}
@@ -1108,14 +1162,14 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                     }}
                     className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left min-h-[44px] ${
                       notifOpen
-                        ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
-                        : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                        ? 'text-[#E11D2E] dark:text-[#ff6b6b] font-semibold bg-[#FEF2F2] dark:bg-[#DC2626]/15'
+                        : 'text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-3 min-w-0">
                       <Bell
                         className={`w-[18px] h-[18px] shrink-0 ${
-                          notifOpen ? 'text-[#E11D2E]' : 'text-[#4B5563]'
+                          notifOpen ? 'text-[#E11D2E] dark:text-[#ff6b6b]' : 'text-[#4B5563] dark:text-[#a1a1aa]'
                         }`}
                       />
                       <span className="truncate">Upcoming &amp; Sync Alerts</span>
@@ -1134,14 +1188,14 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       }}
                       className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors whitespace-nowrap text-left min-h-[44px] ${
                         currentTab === 'admin'
-                          ? 'text-[#E11D2E] font-semibold bg-[#FEF2F2]'
-                          : 'text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827]'
+                          ? 'text-[#E11D2E] dark:text-[#ff6b6b] font-semibold bg-[#FEF2F2] dark:bg-[#DC2626]/15'
+                          : 'text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white'
                       }`}
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         <ShieldCheck
                           className={`w-[18px] h-[18px] shrink-0 ${
-                            currentTab === 'admin' ? 'text-[#E11D2E]' : 'text-[#4B5563]'
+                            currentTab === 'admin' ? 'text-[#E11D2E] dark:text-[#ff6b6b]' : 'text-[#4B5563] dark:text-[#a1a1aa]'
                           }`}
                         />
                         <span className="truncate">Admin Console</span>
@@ -1157,11 +1211,11 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               </div>
 
               {/* Divider */}
-              <div className="my-5 border-t border-[#E5E7EB]" />
+              <div className="my-5 border-t border-[#E5E7EB] dark:border-white/[0.08]" />
 
               {/* Account Section */}
               <div className="space-y-2">
-                <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight px-1">
+                <h2 className="text-[13px] font-semibold text-[#111827] dark:text-[#f4f4f5] tracking-tight px-1">
                   Account
                 </h2>
                 <nav aria-label="Mobile account options" className="flex flex-col gap-1">
@@ -1171,10 +1225,48 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                       setMobileMenuOpen(false);
                       onTabChange('profile');
                     }}
-                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                    className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-colors whitespace-nowrap text-left min-h-[44px]"
                   >
-                    <Settings className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                    <Settings className="w-[18px] h-[18px] text-[#4B5563] dark:text-[#a1a1aa] shrink-0" />
                     <span className="truncate">Settings</span>
+                  </button>
+
+                  {/* Light / Dark Mode Toggle inside Mobile Drawer */}
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    role="switch"
+                    aria-checked={isDark}
+                    aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                    className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap text-left min-h-[44px]"
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span className="relative w-[18px] h-[18px] text-[#4B5563] dark:text-[#a1a1aa] shrink-0 flex items-center justify-center">
+                        <Sun
+                          className={`w-[18px] h-[18px] absolute transition-[transform,opacity] duration-200 ease-out ${
+                            isDark ? 'opacity-0 rotate-90 scale-75' : 'opacity-100 rotate-0 scale-100'
+                          }`}
+                        />
+                        <Moon
+                          className={`w-[18px] h-[18px] absolute transition-[transform,opacity] duration-200 ease-out ${
+                            isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75'
+                          }`}
+                        />
+                      </span>
+                      <span className="truncate">{isDark ? 'Dark Mode' : 'Light Mode'}</span>
+                    </span>
+                    <span
+                      className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors duration-200 shrink-0 ${
+                        isDark ? 'bg-[#DC2626]' : 'bg-[#D1D5DB]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded-full bg-white shadow-xs transition-transform duration-200 ease-out ${
+                          isDark ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
                   </button>
 
                   {onOpenChangePassword && isAuthenticated && (
@@ -1184,9 +1276,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onOpenChangePassword();
                       }}
-                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] hover:bg-[#F5F6F8] hover:text-[#111827] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-medium text-[#1F2937] dark:text-[#d4d4d8] hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-white transition-colors whitespace-nowrap text-left min-h-[44px]"
                     >
-                      <KeyRound className="w-[18px] h-[18px] text-[#4B5563] shrink-0" />
+                      <KeyRound className="w-[18px] h-[18px] text-[#4B5563] dark:text-[#a1a1aa] shrink-0" />
                       <span className="truncate">Change Password</span>
                     </button>
                   )}
@@ -1198,7 +1290,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onSignOut();
                       }}
-                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-semibold text-[#DC2626] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-semibold text-[#DC2626] dark:text-[#ff6b6b] hover:bg-[#FEF2F2] dark:hover:bg-[#DC2626]/15 transition-colors whitespace-nowrap text-left min-h-[44px]"
                     >
                       <LogOut className="w-[18px] h-[18px] shrink-0" />
                       <span className="truncate">Sign Out</span>
@@ -1210,7 +1302,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onOpenAuthModal?.('signin');
                       }}
-                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-semibold text-[#E11D2E] hover:bg-[#FEF2F2] transition-colors whitespace-nowrap text-left min-h-[44px]"
+                      className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-[14px] font-semibold text-[#E11D2E] dark:text-[#ff6b6b] hover:bg-[#FEF2F2] dark:hover:bg-[#DC2626]/15 transition-colors whitespace-nowrap text-left min-h-[44px]"
                     >
                       <LogIn className="w-[18px] h-[18px] shrink-0" />
                       <span className="truncate">Sign In</span>
@@ -1220,12 +1312,12 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               </div>
 
               {/* Divider */}
-              <div className="my-5 border-t border-[#E5E7EB]" />
+              <div className="my-5 border-t border-[#E5E7EB] dark:border-white/[0.08]" />
 
               {/* Continue Watching */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-1">
-                  <h2 className="text-[13px] font-semibold text-[#111827] tracking-tight">
+                  <h2 className="text-[13px] font-semibold text-[#111827] dark:text-[#f4f4f5] tracking-tight">
                     Continue watching
                   </h2>
                   {continueWatchingItems.length > 0 && (
@@ -1235,7 +1327,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                         setMobileMenuOpen(false);
                         onTabChange('watchlist');
                       }}
-                      className="text-[11px] font-medium text-[#6B7280] hover:text-[#E11D2E] transition-colors"
+                      className="text-[11px] font-medium text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#E11D2E] transition-colors"
                     >
                       All
                     </button>
@@ -1243,8 +1335,8 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                 </div>
 
                 {continueWatchingItems.length === 0 ? (
-                  <p className="text-[11.5px] leading-relaxed text-[#6B7280] px-1">
-                    Mark a film or show as <span className="font-medium text-[#374151]">Watching</span> to track your progress here.
+                  <p className="text-[11.5px] leading-relaxed text-[#6B7280] dark:text-[#a1a1aa] px-1">
+                    Mark a film or show as <span className="font-medium text-[#374151] dark:text-[#e4e4e7]">Watching</span> to track your progress here.
                   </p>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -1259,9 +1351,9 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                             onSelectMedia?.(media);
                           }}
                           title={`Open ${media.title} details`}
-                          className="group w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] transition-colors text-left"
+                          className="group w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-[#F5F6F8] dark:hover:bg-white/[0.06] transition-colors text-left"
                         >
-                          <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#EAECEF] border border-[#E5E7EB] shrink-0">
+                          <div className="w-12 h-9 rounded-lg overflow-hidden bg-[#EAECEF] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/10 shrink-0">
                             {thumb ? (
                               <img
                                 src={thumb}
@@ -1273,14 +1365,14 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                             ) : null}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-xs font-semibold text-[#111827] truncate group-hover:text-[#E11D2E] transition-colors">
+                            <div className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] truncate group-hover:text-[#E11D2E] dark:group-hover:text-[#ff6b6b] transition-colors">
                               {media.title}
                             </div>
-                            <div className="text-[10.5px] font-medium text-[#6B7280] tabular-nums truncate">
+                            <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-[#a1a1aa] tabular-nums truncate">
                               {progressLabel}
                             </div>
                           </div>
-                          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[#111827] group-hover:text-[#E11D2E] transition-colors shrink-0">
+                          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[#111827] dark:text-[#d4d4d8] group-hover:text-[#E11D2E] transition-colors shrink-0">
                             <Play className="w-2.5 h-2.5 fill-current" />
                           </span>
                         </button>
@@ -1296,14 +1388,14 @@ const NavbarComponent: React.FC<NavbarProps> = ({
 
       {/* Mobile Notifications Sheet */}
       {notifOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end p-3">
-          <div className="w-full rounded-3xl bg-white border border-[#E5E7EB] shadow-2xl p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/45 dark:bg-black/65 backdrop-blur-xs flex items-end p-3">
+          <div className="cm-view-enter w-full rounded-3xl bg-white dark:bg-[#161820] border border-[#E5E7EB] dark:border-white/10 shadow-2xl p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold text-[#111827]">Alerts &amp; Sync</h3>
+              <h3 className="text-sm font-bold text-[#111827] dark:text-[#f4f4f5]">Alerts &amp; Sync</h3>
               <button
                 type="button"
                 onClick={() => setNotifOpen(false)}
-                className="p-1.5 rounded-full bg-[#F3F4F6] text-[#4B5563]"
+                className="p-1.5 rounded-full bg-[#F3F4F6] dark:bg-white/10 text-[#4B5563] dark:text-[#d4d4d8]"
                 aria-label="Close alerts"
               >
                 <X className="w-4 h-4" />
@@ -1334,7 +1426,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               key={item.id}
               type="button"
               onClick={item.onClick}
-              className={`min-h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              className={`min-h-[46px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.95] ${
                 active
                   ? 'bg-[#E11D2E] text-white shadow-sm'
                   : 'text-neutral-300 hover:text-white'

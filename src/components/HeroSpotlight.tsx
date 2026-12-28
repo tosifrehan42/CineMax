@@ -5,6 +5,7 @@ import { MediaPoster } from './MediaPoster';
 import {
   CINEMATIC_EASE,
   CINEMATIC_EXIT_EASE,
+  heroContentVariants,
   MOTION_DURATIONS,
   useCinematicMotion,
 } from '../utils/motionSystem';
@@ -114,14 +115,14 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
         <AnimatePresence mode="sync" initial={false}>
           <motion.div
             key={current.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={{ opacity: 0, scale: 1.03 }}
+            animate={{ opacity: 1, scale: 1 }}
             exit={{
               opacity: 0,
               transition: { duration: 0.24, ease: CINEMATIC_EXIT_EASE },
             }}
             transition={{ duration: MOTION_DURATIONS.hero, ease: CINEMATIC_EASE }}
-            className="absolute inset-0 w-full h-full"
+            className="absolute inset-0 w-full h-full will-change-[transform,opacity]"
           >
             <MediaPoster
               media={current}
@@ -144,7 +145,7 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
             type="button"
             onClick={handlePrev}
             aria-label="Previous featured title"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-all active:scale-95"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/18 hover:bg-white/28 hover:scale-105 backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-[transform,background-color,opacity] duration-150 ease-out active:scale-95"
           >
             <ChevronUp className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -152,7 +153,7 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
             type="button"
             onClick={handleNext}
             aria-label="Next featured title"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F3F4F6] text-[#111827] shadow-lg flex items-center justify-center transition-all active:scale-95"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F3F4F6] hover:scale-105 text-[#111827] shadow-lg flex items-center justify-center transition-[transform,background-color,opacity] duration-150 ease-out active:scale-95"
           >
             <ChevronDown className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
@@ -170,7 +171,13 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
         </div>
 
         {/* Bottom-Left Title, Metadata, Synopsis & Strict CineMax Actions */}
-        <div className="max-w-xl space-y-2.5 sm:space-y-3 mt-10 sm:mt-16">
+        <motion.div
+          key={`hero-copy-${current.id}`}
+          variants={prefersReducedMotion ? undefined : heroContentVariants}
+          initial={prefersReducedMotion ? false : 'initial'}
+          animate="animate"
+          className="max-w-xl space-y-2.5 sm:space-y-3 mt-10 sm:mt-16"
+        >
           <h1 className="font-['Plus_Jakarta_Sans'] text-2xl sm:text-3xl lg:text-[40px] font-extrabold text-white tracking-tight uppercase leading-[1.08] line-clamp-2 text-balance">
             {current.title}
           </h1>
@@ -219,7 +226,7 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
               type="button"
               onClick={() => onToggleWatchlist(current.id)}
               aria-label={inWatchlist ? 'In Checklist' : 'Add to Checklist'}
-              className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full backdrop-blur-md font-semibold text-xs sm:text-[13px] border transition-all active:scale-[0.98] whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 rounded-full backdrop-blur-md font-semibold text-xs sm:text-[13px] border transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
                 inWatchlist
                   ? 'bg-[#E11D2E] border-[#E11D2E] text-white shadow-sm'
                   : 'bg-black/45 hover:bg-black/65 border-white/25 text-white'
@@ -227,12 +234,12 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
             >
               {inWatchlist ? (
                 <>
-                  <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
+                  <Check key="in" className="w-4 h-4 stroke-[2.5] shrink-0 cm-tactile-pop" />
                   <span>In Checklist</span>
                 </>
               ) : (
                 <>
-                  <Bookmark className="w-4 h-4 shrink-0" />
+                  <Bookmark key="out" className="w-4 h-4 shrink-0" />
                   <span>Add to Checklist</span>
                 </>
               )}
@@ -242,7 +249,7 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
               type="button"
               onClick={() => onPlayTrailer(current)}
               aria-label={`Watch ${current.title} trailer`}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/25 text-white font-semibold text-xs sm:text-[13px] transition-all active:scale-[0.98] whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/25 text-white font-semibold text-xs sm:text-[13px] transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] whitespace-nowrap"
             >
               <Play className="w-3.5 h-3.5 fill-white shrink-0" />
               <span>Watch Trailer</span>
@@ -262,7 +269,7 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
                     aria-selected={isActive}
                     aria-label={`Show ${item.title}`}
                     onClick={() => setCurrentIndex(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-200 ${
+                    className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ease-out ${
                       isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/65'
                     }`}
                   />
@@ -273,7 +280,7 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
               </span>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     </div>
   );

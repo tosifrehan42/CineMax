@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MediaItem } from '../types';
 import { Sparkles, Compass, Eye, Film, Flame, Moon, Orbit, Building2 } from 'lucide-react';
 
@@ -8,10 +8,12 @@ interface MediaPosterProps {
   className?: string;
   showOverlayTitle?: boolean;
   priority?: boolean;
+  hoverZoom?: boolean;
 }
 
-// Session-level cache of failed image URLs to prevent repeated network requests on card remount
+// Session-level caches of failed and already-loaded image URLs
 const failedImageUrls = new Set<string>();
+const loadedImageUrls = new Set<string>();
 
 function normalizeTmdbPosterSrc(url: string): string {
   if (!url) return '';
@@ -53,6 +55,7 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
   aspect = 'poster',
   className = '',
   priority = false,
+  hoverZoom = false,
 }) => {
   const { bgFrom, bgTo, accent, iconType } = media.posterVisual;
 
@@ -60,6 +63,9 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
   const rawPosterUrl = (media.posterUrl || '').trim();
   const cleanBackdropUrl = normalizeTmdbBackdropSrc(rawBackdropUrl);
   const cleanPosterUrl = normalizeTmdbPosterSrc(rawPosterUrl);
+
+  const backdropImgRef = useRef<HTMLImageElement | null>(null);
+  const posterImgRef = useRef<HTMLImageElement | null>(null);
 
   // A backdrop is considered a distinct wide backdrop only when it is non-empty and not identical to a portrait-only poster URL
   const hasDistinctBackdrop = Boolean(
@@ -72,21 +78,47 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
   const [hasPosterError, setHasPosterError] = useState(() =>
     cleanPosterUrl ? failedImageUrls.has(cleanPosterUrl) : false
   );
+  const [isBackdropLoaded, setIsBackdropLoaded] = useState(() =>
+    cleanBackdropUrl ? loadedImageUrls.has(cleanBackdropUrl) : false
+  );
+  const [isPosterLoaded, setIsPosterLoaded] = useState(() =>
+    cleanPosterUrl ? loadedImageUrls.has(cleanPosterUrl) : false
+  );
 
   useEffect(() => {
     if (!cleanBackdropUrl) {
       setHasBackdropError(false);
+      setIsBackdropLoaded(false);
       return;
     }
     setHasBackdropError(failedImageUrls.has(cleanBackdropUrl));
+    if (
+      loadedImageUrls.has(cleanBackdropUrl) ||
+      (backdropImgRef.current?.complete && backdropImgRef.current.naturalWidth > 0)
+    ) {
+      loadedImageUrls.add(cleanBackdropUrl);
+      setIsBackdropLoaded(true);
+    } else {
+      setIsBackdropLoaded(false);
+    }
   }, [cleanBackdropUrl]);
 
   useEffect(() => {
     if (!cleanPosterUrl) {
       setHasPosterError(false);
+      setIsPosterLoaded(false);
       return;
     }
     setHasPosterError(failedImageUrls.has(cleanPosterUrl));
+    if (
+      loadedImageUrls.has(cleanPosterUrl) ||
+      (posterImgRef.current?.complete && posterImgRef.current.naturalWidth > 0)
+    ) {
+      loadedImageUrls.add(cleanPosterUrl);
+      setIsPosterLoaded(true);
+    } else {
+      setIsPosterLoaded(false);
+    }
   }, [cleanPosterUrl]);
 
   const renderVisualIcon = () => {
@@ -125,9 +157,10 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
           background: `radial-gradient(ellipse at 80% 20%, ${accent}25 0%, transparent 60%), linear-gradient(135deg, ${bgFrom} 0%, ${bgTo} 60%, #08090d 100%)`,
         }}
       >
-        {/* 1. Real 16:9 Wide Backdrop Image when available (Browser-native paint without onLoad React state) */}
+        {/* 1. Real 16:9 Wide Backdrop Image with smooth cached-safe load reveal */}
         {showRealWideBackdrop ? (
           <img
+            ref={backdropImgRef}
             src={cleanBackdropUrl}
             srcSet={backdropSrcSet}
             sizes="(max-width: 768px) 100vw, 1280px"
@@ -138,11 +171,17 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
             loading={priority ? 'eager' : 'lazy'}
             decoding={priority ? 'sync' : 'async'}
             fetchPriority={priority ? 'high' : 'auto'}
+            onLoad={() => {
+              if (cleanBackdropUrl) loadedImageUrls.add(cleanBackdropUrl);
+              setIsBackdropLoaded(true);
+            }}
             onError={() => {
               if (cleanBackdropUrl) failedImageUrls.add(cleanBackdropUrl);
               setHasBackdropError(true);
             }}
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-65"
+            className={`cm-motion-img absolute inset-0 w-full h-full object-cover object-center ${
+              isBackdropLoaded || priority ? 'opacity-65 scale-100' : 'opacity-0 scale-[1.02]'
+            }`}
           />
         ) : showPosterAmbientFallback ? (
           /* 2. Blurred Ambient Background + Sharp Portrait Poster Accent when wide backdrop is missing */
@@ -206,9 +245,10 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
         background: `radial-gradient(circle at 50% 20%, ${accent}25 0%, transparent 70%), linear-gradient(180deg, ${bgFrom} 0%, ${bgTo} 70%, #06070a 100%)`,
       }}
     >
-      {/* Real Movie/TV Poster Image */}
+      {/* Real Movie/TV Poster Image with smooth cached-safe reveal */}
       {cleanPosterUrl && !hasPosterError ? (
         <img
+          ref={posterImgRef}
           src={cleanPosterUrl}
           srcSet={posterSrcSet}
           sizes="(max-width: 640px) 42vw, (max-width: 1024px) 24vw, 200px"
@@ -219,11 +259,17 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
           loading={priority ? 'eager' : 'lazy'}
           decoding={priority ? 'sync' : 'async'}
           fetchPriority={priority ? 'high' : 'auto'}
+          onLoad={() => {
+            if (cleanPosterUrl) loadedImageUrls.add(cleanPosterUrl);
+            setIsPosterLoaded(true);
+          }}
           onError={() => {
             if (cleanPosterUrl) failedImageUrls.add(cleanPosterUrl);
             setHasPosterError(true);
           }}
-          className="w-full h-full object-cover object-center"
+          className={`${hoverZoom ? 'cm-artwork-zoom will-change-transform group-hover:scale-[1.04]' : 'cm-motion-img'} w-full h-full object-cover object-center ${
+            isPosterLoaded || priority ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.02]'
+          }`}
         />
       ) : (
         /* Graceful Stylized Fallback Artwork when an image fails to load */
@@ -278,5 +324,6 @@ export const MediaPoster = React.memo(
     prev.media.backdropUrl === next.media.backdropUrl &&
     prev.aspect === next.aspect &&
     prev.priority === next.priority &&
+    prev.hoverZoom === next.hoverZoom &&
     prev.className === next.className
 );

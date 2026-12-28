@@ -10,6 +10,9 @@ import {
   WATCH_STATUS_ORDER,
 } from '../types';
 import { MediaPoster } from './MediaPoster';
+import { DetailCastSkeleton, DetailSimilarSkeleton } from './ui/Skeletons';
+import { useToast } from './ui/ToastProvider';
+import { buildShareableTitleUrl } from '../utils/deepLinks';
 import {
   mobileModalOpacityVariants,
   modalBackdropVariants,
@@ -118,6 +121,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   onRegisterMedia,
   onOpenEstimator,
 }) => {
+  const toast = useToast();
   const [enrichedMedia, setEnrichedMedia] = useState<MediaItem | null>(media);
   const [apiSimilar, setApiSimilar] = useState<MediaItem[]>([]);
   const [currentStatus, setCurrentStatus] = useState<WatchStatus>(watchlistStatus);
@@ -384,11 +388,76 @@ export const DetailModal: React.FC<DetailModalProps> = ({
     );
   };
 
-  const handleShare = () => {
-    navigator.clipboard?.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+  const copyShareUrlFallback = (text: string): boolean => {
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      textarea.style.pointerEvents = 'none';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      textarea.remove();
+      return ok;
+    } catch {
+      return false;
+    }
   };
+
+  const handleShare = async () => {
+    const shareUrl = buildShareableTitleUrl(activeMedia);
+    const isTouchOrMobile =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 1024);
+
+    if (isTouchOrMobile && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: activeMedia.title,
+          text: activeMedia.year
+            ? `Check out ${activeMedia.title} (${activeMedia.year}) on CineMax`
+            : `Check out ${activeMedia.title} on CineMax`,
+          url: shareUrl,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          return;
+        }
+        // Fall through to clipboard copy if native share failed
+      }
+    }
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {
+        copied = copyShareUrlFallback(shareUrl);
+      }
+    } else {
+      copied = copyShareUrlFallback(shareUrl);
+    }
+
+    if (copied) {
+      toast.success('Share link copied!');
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } else {
+      toast.error('Could not copy share link');
+    }
+  };
+
+  const seasonCountLabel = `${seasonsList.length || activeMedia.seasons || 1} ${
+    (seasonsList.length || activeMedia.seasons || 1) === 1 ? 'Season' : 'Seasons'
+  }${effectiveTotalEpisodes > 0 ? ` · ${effectiveTotalEpisodes} Episodes` : ''}`;
+  const runtimeOrSeasons =
+    activeMedia.type === 'movie'
+      ? activeMedia.runtime || '2h 10m'
+      : seasonCountLabel;
 
   return (
     <motion.div
@@ -396,7 +465,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-[60] overflow-y-auto cm-glass-backdrop flex items-end sm:items-center justify-center pt-[calc(var(--cm-safe-top)+0.375rem)] px-1.5 pb-1.5 sm:p-6"
+      className="fixed inset-0 z-[60] overflow-y-auto bg-black/55 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6"
     >
       {/* Background click dismiss */}
       <div className="fixed inset-0" onClick={onClose} />
@@ -412,184 +481,255 @@ export const DetailModal: React.FC<DetailModalProps> = ({
         initial="hidden"
         animate="visible"
         exit="exit"
-        className="relative z-10 w-full max-w-4xl cm-glass-panel rounded-2xl overflow-hidden my-auto max-h-[calc(100dvh-var(--cm-safe-top)-0.75rem)] sm:max-h-[92vh] flex flex-col"
+        className="relative z-10 w-full max-w-[920px] h-[94dvh] sm:h-auto sm:max-h-[88dvh] rounded-t-[26px] rounded-b-none sm:rounded-[28px] overflow-hidden bg-white dark:bg-[#14161e] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.45)] dark:shadow-[0_36px_96px_-20px_rgba(0,0,0,0.85)] ring-1 ring-black/8 dark:ring-white/10 sm:my-auto flex flex-col"
       >
-        {/* Top Backdrop Header */}
-        <div className="relative w-full h-40 min-[380px]:h-44 sm:h-64 shrink-0 overflow-hidden">
-          <MediaPoster
-            media={activeMedia}
-            aspect="backdrop"
-            className="w-full h-full"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0D1018] via-[#0D1018]/55 to-transparent pointer-events-none" />
-
-          {/* Close button (44x44px touch target) */}
-          <button
-            onClick={onClose}
-            aria-label="Close modal"
-            className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 min-w-[44px] min-h-[44px] p-2.5 rounded-full cm-glass-control text-white/90 hover:text-white flex items-center justify-center"
-          >
-            <X className="w-5 h-5" />
-          </button>
-
-          {/* Share button (44x44px touch target) */}
-          <button
-            onClick={handleShare}
-            aria-label="Share title"
-            className="absolute top-3 right-15 sm:top-4 sm:right-16 z-20 min-w-[44px] min-h-[44px] p-2.5 rounded-full cm-glass-control text-white/90 hover:text-white flex items-center justify-center"
-            title="Copy link"
-          >
-            <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
+        {/* Pinned Floating Top-Right Controls (Share & Close) */}
+        <div className="absolute top-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+0.75rem)] sm:top-4 right-3.5 sm:right-4 z-30 flex items-center gap-2">
           {copiedLink && (
-            <div className="absolute top-4 right-28 z-20 px-3 py-1 bg-[#E11D2E] text-black text-xs font-semibold rounded-md shadow-lg animate-in fade-in">
+            <div className="px-3 py-1.5 bg-[#DC2626] text-white text-xs font-semibold rounded-full shadow-lg">
               Link copied!
             </div>
           )}
-
-          {/* Backdrop Floating Overlay Title Info */}
-          <div className="absolute bottom-3 sm:bottom-4 left-4 sm:left-8 right-4 sm:right-6 z-10 flex items-end justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-[#C81827] font-medium mb-0.5 sm:mb-1">
-                <span className="uppercase tracking-wider">
-                  {activeMedia.type === 'movie' ? 'Feature Film' : 'Television Series'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{activeMedia.year}</span>
-                <span aria-hidden="true">·</span>
-                <span>{activeMedia.contentRating}</span>
-              </div>
-              <h2 className="font-['Outfit'] text-xl min-[380px]:text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight line-clamp-2">
-                {activeMedia.title}
-              </h2>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share title"
+            title="Copy link"
+            className="size-9 sm:size-10 rounded-full bg-black/45 backdrop-blur-md text-white border border-white/15 hover:bg-black/65 transition-colors flex items-center justify-center cursor-pointer"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="size-9 sm:size-10 rounded-full bg-black/45 backdrop-blur-md text-white border border-white/15 hover:bg-black/65 transition-colors flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
         </div>
 
-        {/* Scrollable Content Body */}
-        <div className="overflow-y-auto overscroll-contain px-4 min-[380px]:px-5 sm:px-8 py-4 sm:py-6 pb-[max(env(safe-area-inset-bottom,0px),1.5rem)] space-y-6 sm:space-y-8">
-          {/* Main Two-Column Layout */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8">
-            {/* Left Column: Poster + Quick Actions */}
-            <div className="md:col-span-4 flex flex-col items-center md:items-start">
-              <div className="w-32 min-[380px]:w-36 sm:w-56 -mt-10 sm:-mt-16 md:-mt-20 relative z-20 rounded-xl overflow-hidden shadow-2xl border-2 border-[#E5E7EB]">
-                <MediaPoster media={activeMedia} aspect="poster" />
+        {/* Single Unified Smooth Scroll Container (Hidden Scrollbar on Mobile, Thin on Desktop) */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-white dark:bg-[#14161e] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:[scrollbar-width:thin] sm:[scrollbar-color:rgba(17,24,39,0.2)_transparent] dark:sm:[scrollbar-color:rgba(255,255,255,0.2)_transparent] sm:[&::-webkit-scrollbar]:block sm:[&::-webkit-scrollbar]:w-1.5 sm:[&::-webkit-scrollbar-track]:bg-transparent sm:[&::-webkit-scrollbar-thumb]:rounded-full sm:[&::-webkit-scrollbar-thumb]:bg-black/15 dark:sm:[&::-webkit-scrollbar-thumb]:bg-white/20 sm:hover:[&::-webkit-scrollbar-thumb]:bg-black/25 dark:sm:hover:[&::-webkit-scrollbar-thumb]:bg-white/30">
+          {/* Cohesive Cinematic Hero Stage — fades seamlessly into #ffffff (Light) or #14161e (Dark) */}
+          <div className="relative bg-white dark:bg-[#14161e]">
+            {/* Full-Bleed Backdrop Layer (contained independently so poster never clips) */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <MediaPoster
+                media={activeMedia}
+                aspect="backdrop"
+                className="w-full h-full object-cover object-center"
+              />
+              {/* Layer A: Readability scrims concentrated behind top, left & upper-middle content */}
+              <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(14,15,19,0.85)_0%,rgba(14,15,19,0.72)_45%,rgba(14,15,19,0.62)_72%,rgba(14,15,19,0.28)_88%,rgba(14,15,19,0)_100%)]" />
+              <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(14,15,19,0.88)_0%,rgba(14,15,19,0.55)_46%,rgba(14,15,19,0.16)_78%,rgba(14,15,19,0)_100%)]" />
+              {/* Layer B: Smooth eased multi-stop bottom melt driven by --cm-modal-fade-rgb */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 sm:h-36 cm-detail-hero-fade" />
+            </div>
+
+            {/* Hero Foreground: Side-by-side compact on mobile; exact framed poster + title + actions on desktop */}
+            <div className="relative z-10 px-4 pt-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+3.25rem)] pb-5 sm:px-8 sm:pt-14 sm:pb-6 grid grid-cols-[100px_minmax(0,1fr)] gap-x-3.5 sm:grid-cols-[172px_minmax(0,1fr)] md:grid-cols-[188px_minmax(0,1fr)] sm:grid-rows-[1fr_auto] sm:gap-x-7 items-end">
+              {/* Left: Premium Unclipped Framed Poster Showcase */}
+              <div className="relative z-20 row-start-1 col-start-1 sm:row-span-2 self-end w-[100px] sm:w-[172px] md:w-[188px] aspect-[2/3] shrink-0 translate-y-0 sm:translate-y-6 rounded-xl sm:rounded-2xl overflow-hidden shadow-[0_20px_48px_-12px_rgba(0,0,0,0.45)] ring-1 ring-white/25 bg-neutral-900 after:pointer-events-none after:absolute after:inset-0 after:rounded-xl sm:after:rounded-2xl after:ring-1 after:ring-inset after:ring-white/15">
+                <MediaPoster
+                  media={activeMedia}
+                  aspect="poster"
+                  className="w-full h-full rounded-none border-0"
+                />
               </div>
 
-              {/* Action Buttons (44px Touch Targets & Non-Overflowing Labels) */}
-              <div className="w-full mt-4 space-y-2.5">
-                {onlinePlayback?.available && onPlayOnline ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeMedia.type === 'tv') {
-                        const seasonEp =
-                          onlinePlayback.sources.find(
-                            (s) => s.seasonNumber === selectedSeason
-                          ) || onlinePlayback.defaultSource;
-                        onPlayOnline(
-                          activeMedia,
-                          seasonEp?.seasonNumber,
-                          seasonEp?.episodeNumber
-                        );
-                      } else {
-                        onPlayOnline(activeMedia);
-                      }
-                    }}
-                    className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 border border-emerald-500/40 font-semibold text-xs sm:text-sm shadow-md shadow-emerald-950/30 transition-all active:scale-[0.98]"
-                  >
-                    <MonitorPlay className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span className="truncate">
-                      {activeMedia.type === 'tv'
-                        ? `Play Online (${onlinePlayback.sources.length} Verified ${
-                            onlinePlayback.sources.length === 1 ? 'Episode' : 'Episodes'
-                          })`
-                        : 'Play Online (Full Movie)'}
-                    </span>
-                  </button>
-                ) : null}
-
-                <button
-                  onClick={() => onPlayTrailer(activeMedia)}
-                  className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] hover:from-[#C81827] hover:to-[#B91C1C] text-white font-semibold text-xs sm:text-sm shadow-md shadow-[#E11D2E]/20 transition-all active:scale-[0.98]"
-                >
-                  <Play className="w-4 h-4 fill-white shrink-0" />
-                  <span>Play Teaser Preview</span>
-                </button>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => onToggleWatchlist(activeMedia.id, activeMedia)}
-                    className={`flex-1 min-w-0 min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm transition-all ${
-                      isInWatchlist
-                        ? 'bg-[#E11D2E]/15 text-[#C81827] border border-[#E11D2E]/40 hover:bg-[#E11D2E]/23'
-                        : 'cm-glass-control text-[#111827]'
-                    }`}
-                  >
-                    {isInWatchlist ? (
-                      <>
-                        <Check className="w-4 h-4 stroke-[2.5] shrink-0" />
-                        <span className="truncate">
-                          In Checklist ({WATCH_STATUS_LABELS[currentStatus]})
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Bookmark className="w-4 h-4 shrink-0" />
-                        <span className="truncate">Add to Checklist</span>
-                      </>
-                    )}
-                  </button>
-
-                  {onToggleFavourite && (
-                    <button
-                      onClick={() => onToggleFavourite(activeMedia.id, activeMedia)}
-                      aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
-                      title={isFavourite ? 'In Favourites' : 'Mark as Favourite'}
-                      className={`min-w-[44px] min-h-[44px] px-3.5 py-2.5 rounded-xl transition-all flex items-center justify-center shrink-0 ${
-                        isFavourite
-                          ? 'bg-rose-500/20 text-rose-700 border border-rose-500/40 hover:bg-rose-500/30'
-                          : 'cm-glass-control text-[#374151] hover:text-[#111827]'
-                      }`}
-                    >
-                      <Heart
-                        className={`w-4 h-4 ${isFavourite ? 'fill-rose-400 text-rose-700' : ''}`}
-                      />
-                    </button>
+              {/* Right Top: Eyebrow, Title & Rating/Format Strip */}
+              <div className="row-start-1 col-start-2 min-w-0 w-full flex flex-col items-start text-left sm:self-end">
+                {/* Eyebrow Row */}
+                <div className="flex flex-wrap items-center justify-start gap-x-1.5 gap-y-1 sm:gap-2 mb-1.5 sm:mb-2.5 text-[11px] sm:text-xs">
+                  <span className="bg-[#DC2626]/20 text-[#ff6b6b] border border-[#DC2626]/35 rounded-full px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-semibold tracking-wider uppercase whitespace-nowrap">
+                    {activeMedia.type === 'movie' ? 'Feature Film' : 'Television Series'}
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-medium text-white/75 tabular-nums">
+                    {activeMedia.year}
+                  </span>
+                  {activeMedia.contentRating && (
+                    <>
+                      <span aria-hidden="true" className="text-white/35">·</span>
+                      <span className="text-[10px] sm:text-[11px] font-medium text-white/80 px-1.5 sm:px-2 py-0.5 rounded-md bg-white/10 border border-white/15">
+                        {activeMedia.contentRating}
+                      </span>
+                    </>
                   )}
+                  <span aria-hidden="true" className="text-white/35">·</span>
+                  <span className="text-[11px] sm:text-xs font-medium text-white/75">
+                    {runtimeOrSeasons}
+                  </span>
                 </div>
 
-                {onOpenEstimator && (
+                {/* Title */}
+                <h2 className="font-['Outfit'] text-[22px] leading-[1.15] sm:text-3xl md:text-[34px] font-bold tracking-tight text-white sm:leading-[1.12] line-clamp-3">
+                  {activeMedia.title}
+                </h2>
+
+                {/* Rating & Format Badges Strip */}
+                <div className="mt-1.5 sm:mt-3 flex flex-wrap items-center justify-start gap-1.5 sm:gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 sm:gap-1.5 text-white">
+                    <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-[#DC2626] text-[#DC2626] shrink-0" />
+                    <span className="font-bold text-xs sm:text-sm tabular-nums">
+                      {activeMedia.rating.toFixed(1)}
+                    </span>
+                    <span className="text-[11px] sm:text-xs text-white/60 sm:text-white/55 font-normal">
+                      / 10 ({activeMedia.voteCount}
+                      <span className="hidden sm:inline"> reviews</span>)
+                    </span>
+                  </span>
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-white/10 border border-white/12 text-[10px] font-mono font-medium text-white/80 tracking-wide">
+                    4K UHD
+                  </span>
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-white/10 border border-white/12 text-[10px] font-mono font-medium text-white/80 tracking-wide">
+                    Dolby Atmos
+                  </span>
+                </div>
+              </div>
+
+              {/* Action Bar & Playback Note (full-width 2-row bar on mobile; right column below title on desktop) */}
+              <div className="row-start-2 col-span-2 sm:col-span-1 sm:col-start-2 min-w-0 w-full mt-4 sm:mt-5 sm:pb-24">
+                <div className="w-full flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2.5">
+                  {onlinePlayback?.available && onPlayOnline && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeMedia.type === 'tv') {
+                          const seasonEp =
+                            onlinePlayback.sources.find(
+                              (s) => s.seasonNumber === selectedSeason
+                            ) || onlinePlayback.defaultSource;
+                          onPlayOnline(
+                            activeMedia,
+                            seasonEp?.seasonNumber,
+                            seasonEp?.episodeNumber
+                          );
+                        } else {
+                          onPlayOnline(activeMedia);
+                        }
+                      }}
+                      className="sm:order-1 w-full sm:w-auto h-11 px-5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/35 backdrop-blur-md font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      <MonitorPlay className="w-4 h-4 shrink-0" />
+                      <span className="truncate">
+                        {activeMedia.type === 'tv'
+                          ? `Play Online (${onlinePlayback.sources.length} ${
+                              onlinePlayback.sources.length === 1 ? 'Ep' : 'Eps'
+                            })`
+                          : 'Play Online'}
+                      </span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() =>
-                      onOpenEstimator(
-                        activeMedia,
-                        activeMedia.type === 'tv' ? selectedSeason : undefined
-                      )
-                    }
-                    className="w-full min-h-[44px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl cm-glass-control text-[#1F2937] hover:text-[#C81827] font-semibold text-xs sm:text-sm"
+                    onClick={() => onPlayTrailer(activeMedia)}
+                    className="sm:order-2 w-full sm:w-auto h-11 px-5 rounded-xl bg-[#DC2626] hover:bg-[#b91c1c] text-white font-semibold text-sm shadow-[0_10px_25px_-8px_rgba(220,38,38,0.65)] flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
                   >
-                    <HardDrive className="w-4 h-4 text-[#E11D2E] shrink-0" />
-                    <span className="truncate">Estimate Quality &amp; File Size</span>
+                    <Play className="w-4 h-4 fill-white shrink-0" />
+                    <span>Play Teaser Preview</span>
                   </button>
-                )}
 
+                  {/* Mobile Row 2: All secondary actions in ONE aligned row (unwrapped via sm:contents on desktop) */}
+                  <div
+                    className={`grid gap-2 w-full sm:contents ${
+                      onOpenEstimator && onToggleFavourite
+                        ? 'grid-cols-[1fr_1fr_auto]'
+                        : onOpenEstimator
+                        ? 'grid-cols-2'
+                        : onToggleFavourite
+                        ? 'grid-cols-[1fr_auto]'
+                        : 'grid-cols-1'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleWatchlist(activeMedia.id, activeMedia)}
+                      className={`sm:order-3 min-w-0 h-10 sm:h-11 px-3 sm:px-4 rounded-xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap border ${
+                        isInWatchlist
+                          ? 'bg-[#DC2626]/20 hover:bg-[#DC2626]/30 text-white border-[#DC2626]/50'
+                          : 'bg-white/12 hover:bg-white/20 text-white border-white/15'
+                      }`}
+                    >
+                      {isInWatchlist ? (
+                        <>
+                          <Check
+                            key="in"
+                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] text-[#ff6b6b] shrink-0 ${
+                              prefersReducedMotion ? '' : 'cm-tactile-pop'
+                            }`}
+                          />
+                          <span className="truncate">In Checklist</span>
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark key="out" className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                          <span className="truncate">Add to Checklist</span>
+                        </>
+                      )}
+                    </button>
+
+                    {onOpenEstimator && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenEstimator(
+                            activeMedia,
+                            activeMedia.type === 'tv' ? selectedSeason : undefined
+                          )
+                        }
+                        className="sm:order-5 min-w-0 h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-white/8 hover:bg-white/16 text-white/90 border border-white/12 backdrop-blur-md text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 sm:gap-2 transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] cursor-pointer whitespace-nowrap"
+                      >
+                        <HardDrive className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#ff6b6b] shrink-0" />
+                        <span className="truncate sm:hidden">Size Tool</span>
+                        <span className="hidden sm:inline">Estimate Quality &amp; File Size</span>
+                      </button>
+                    )}
+
+                    {onToggleFavourite && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavourite(activeMedia.id, activeMedia)}
+                        aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
+                        title={isFavourite ? 'In Favourites' : 'Mark as Favourite'}
+                        className={`sm:order-4 size-10 sm:size-11 rounded-xl backdrop-blur-md border transition-[background-color,border-color,color,transform] duration-150 ease-out flex items-center justify-center shrink-0 active:scale-[0.96] cursor-pointer ${
+                          isFavourite
+                            ? 'bg-[#DC2626]/25 border-[#DC2626]/50 text-[#ff6b6b] hover:bg-[#DC2626]/35'
+                            : 'bg-white/12 hover:bg-white/20 border-white/15 text-white'
+                        }`}
+                      >
+                        <Heart
+                          key={isFavourite ? 'fav-on' : 'fav-off'}
+                          className={`w-4 h-4 ${
+                            isFavourite
+                              ? `fill-[#DC2626] text-[#DC2626] ${prefersReducedMotion ? '' : 'cm-tactile-pop'}`
+                              : ''
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Subtle Playback Availability Note */}
                 {!onlinePlayback?.available && (
-                  <div className="pt-1 space-y-1.5 text-center">
-                    <p className="text-[11px] text-[#6B7280]">
-                      No authorized online playback source available.
-                    </p>
+                  <div className="mt-2.5 sm:mt-3 flex flex-wrap items-center justify-start gap-x-1.5 sm:gap-x-2 gap-y-0.5 sm:gap-y-1 text-[11px] leading-snug text-white/60 sm:text-xs sm:text-white/75 text-left">
+                    <span>No authorized online playback source available.</span>
                     {onlinePlayback?.officialChannelGuide && (
                       <a
                         href={onlinePlayback.officialChannelGuide.searchUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 text-[11px] text-[#E11D2E] hover:text-[#C81827] font-medium underline underline-offset-2 transition-colors"
+                        className="inline-flex items-center gap-1 text-[#ff8787] hover:text-white underline underline-offset-2 transition-colors"
                         title={onlinePlayback.officialChannelGuide.note}
                       >
                         <span>
-                          Check {onlinePlayback.officialChannelGuide.channelName} on YouTube
+                          {/\bon\s+youtube\b/i.test(
+                            onlinePlayback.officialChannelGuide.channelName.trim()
+                          )
+                            ? `Check ${onlinePlayback.officialChannelGuide.channelName.trim()}`
+                            : `Check ${onlinePlayback.officialChannelGuide.channelName.trim()} on YouTube`}
                         </span>
                         <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
@@ -597,693 +737,766 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+          </div>
 
-              {/* Streaming Platforms / Where to Watch in India (IN) */}
-              <div className="w-full mt-5 sm:mt-6 pt-4 sm:pt-5 border-t border-[#E5E7EB] space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs uppercase tracking-wider text-[#6B7280] font-semibold">
-                    Where to Watch in India (IN)
-                  </span>
-                  {activeMedia.watchProviders?.tmdbWatchUrl && (
-                    <a
-                      href={activeMedia.watchProviders.tmdbWatchUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-[#E11D2E] hover:text-[#C81827] font-medium transition-colors shrink-0"
-                      title="Open official TMDB / JustWatch India availability page"
-                    >
-                      <span>All India Options</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
+          {/* Breathable Editorial Body */}
+          <div className="relative z-0 overflow-x-hidden bg-white dark:bg-[#14161e] px-4 pt-2 sm:px-8 sm:pt-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] sm:pb-8 text-[#18181B] dark:text-[#f4f4f5] space-y-4 sm:space-y-6">
+            {/* Tagline Pull-Quote */}
+            {activeMedia.tagline && (
+              <p className="border-l-2 border-[#DC2626] pl-3 sm:pl-3.5 text-[14px] sm:text-[15px] italic text-neutral-600 dark:text-[#a1a1aa] leading-relaxed">
+                "{activeMedia.tagline}"
+              </p>
+            )}
 
-                {isLoadingDetails && !activeMedia.watchProviders ? (
-                  <div className="flex items-center gap-2 py-2 text-xs text-[#6B7280]">
-                    <Loader2 className="w-3.5 h-3.5 text-[#E11D2E] animate-spin shrink-0" />
-                    <span>Checking official India (IN) OTT availability...</span>
-                  </div>
-                ) : activeMedia.watchProviders?.status === 'available' &&
-                  activeMedia.watchProviders.offers.length > 0 ? (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {activeMedia.watchProviders.offers.map((offer) => (
-                        <a
-                          key={`${offer.providerId}-${offer.category}`}
-                          href={offer.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group flex items-center justify-between gap-2.5 p-2.5 rounded-xl cm-glass-control hover:border-[#E11D2E]/40 transition-all"
-                          title={`Watch ${activeMedia.title} on ${offer.providerName} (${offer.categoryLabel}) in India`}
+            {/* 2-Column Editorial Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.55fr)_minmax(240px,1fr)] gap-4 sm:gap-7">
+              {/* Left Column: Overview, Cast Cards, Mood Pills & Personal Tracker */}
+              <div className="space-y-4 sm:space-y-6 min-w-0">
+                {/* Overview */}
+                <section className="space-y-2">
+                  <h4 className="text-[11px] font-semibold tracking-[0.12em] text-neutral-400 dark:text-[#71717a] uppercase">
+                    Overview
+                  </h4>
+                  <p className="text-[15px] leading-relaxed text-neutral-700 dark:text-[#d4d4d8]">
+                    {activeMedia.synopsis}
+                  </p>
+                </section>
+
+                {/* Starring / Cast Grid */}
+                {activeMedia.cast.length > 0 ? (
+                  <section className="space-y-2.5">
+                    <h4 className="text-[11px] font-semibold tracking-[0.12em] text-neutral-400 dark:text-[#71717a] uppercase">
+                      Starring
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {activeMedia.cast.map((actor, idx) => (
+                        <div
+                          key={`${actor.name}-${idx}`}
+                          className="rounded-xl bg-neutral-50 dark:bg-[#1c1f2a] border border-black/5 dark:border-white/[0.08] px-3 py-2 min-w-0"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {offer.logoUrl ? (
-                              <img
-                                src={offer.logoUrl}
-                                alt={offer.providerName}
-                                className="w-7 h-7 rounded-lg object-cover shrink-0 border border-[#E5E7EB]"
-                                loading="lazy"
-                              />
-                            ) : (
-                              <div className="w-7 h-7 rounded-lg bg-[#F3F4F6] border border-[#E5E7EB] flex items-center justify-center text-[11px] font-bold text-[#E11D2E] shrink-0">
-                                {offer.providerName.slice(0, 2).toUpperCase()}
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#111827] group-hover:text-[#C81827] truncate transition-colors">
-                                {offer.providerName}
-                              </div>
-                              <div className="text-[10px] text-[#6B7280] font-medium">
-                                {offer.categoryLabel} · India
-                              </div>
-                            </div>
+                          <div className="text-sm font-semibold text-neutral-900 dark:text-[#f4f4f5] truncate">
+                            {actor.name}
                           </div>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#6B7280] group-hover:text-[#C81827] shrink-0 transition-colors" />
-                        </a>
+                          {actor.role && (
+                            <div className="text-xs text-neutral-500 dark:text-[#a1a1aa] truncate mt-0.5">
+                              {actor.role}
+                            </div>
+                          )}
+                        </div>
                       ))}
                     </div>
-                    <p className="text-[10px] text-[#6B7280] leading-snug pt-0.5">
-                      {activeMedia.watchProviders.attributionText}
-                    </p>
+                  </section>
+                ) : isLoadingDetails ? (
+                  <section className="space-y-2.5">
+                    <h4 className="text-[11px] font-semibold tracking-[0.12em] text-neutral-400 dark:text-[#71717a] uppercase">
+                      Starring
+                    </h4>
+                    <DetailCastSkeleton count={4} />
+                  </section>
+                ) : null}
+
+                {/* Mood / Vibes Pills */}
+                {activeMedia.moods.length > 0 && (
+                  <section className="space-y-2.5">
+                    <h4 className="text-[11px] font-semibold tracking-[0.12em] text-neutral-400 dark:text-[#71717a] uppercase">
+                      Mood &amp; Vibes
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {activeMedia.moods.map((m) => (
+                        <span
+                          key={m}
+                          className="rounded-full bg-red-50 dark:bg-[#DC2626]/15 text-[#DC2626] dark:text-[#ff8787] border border-red-100 dark:border-[#DC2626]/30 px-3 py-1 text-xs font-medium capitalize"
+                        >
+                          {m.replace(/-/g, ' ')}
+                        </span>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Personal Checklist Status, Rating & Journal */}
+                <section className="p-4 rounded-2xl bg-neutral-50/90 dark:bg-[#1c1f2a]/90 border border-black/[0.06] dark:border-white/[0.08] space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs uppercase tracking-wider text-neutral-700 dark:text-[#e4e4e7] font-semibold flex items-center gap-1.5">
+                      <Edit3 className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                      <span>Checklist Status, Rating &amp; Log</span>
+                    </h4>
+                    {isInWatchlist ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-[#DC2626] dark:text-[#ff8787] font-medium">
+                          {WATCH_STATUS_LABELS[currentStatus]}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onToggleWatchlist(activeMedia.id, activeMedia)}
+                          className="text-[11px] text-neutral-500 dark:text-[#a1a1aa] hover:text-[#B91C1C] dark:hover:text-[#ff8787] flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Remove from Checklist"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-neutral-500 dark:text-[#a1a1aa]">
+                        Select any status to add
+                      </span>
+                    )}
                   </div>
-                ) : activeMedia.watchProviders?.status === 'none_in_region' ? (
-                  <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-1.5">
-                    <p className="text-xs text-[#374151]">
-                      No official OTT subscription, free, rental, or purchase providers are currently listed for India (IN).
-                    </p>
-                    {activeMedia.watchProviders.tmdbWatchUrl && (
+
+                  {/* 5-Stage Status Selector */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 bg-white dark:bg-[#12141b] border border-black/[0.06] dark:border-white/[0.08] rounded-xl">
+                    {WATCH_STATUS_ORDER.map((st, idx) => {
+                      const isActive = isInWatchlist && currentStatus === st;
+                      let activeStyle = 'bg-neutral-200 dark:bg-white/15 text-neutral-900 dark:text-white font-semibold';
+                      if (st === 'completed') {
+                        activeStyle =
+                          'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/35 font-semibold';
+                      } else if (st === 'watching') {
+                        activeStyle =
+                          'bg-sky-50 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-400/35 font-semibold';
+                      } else if (st === 'on_hold') {
+                        activeStyle =
+                          'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-400/35 font-semibold';
+                      } else if (st === 'dropped') {
+                        activeStyle =
+                          'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-400/35 font-semibold';
+                      } else if (st === 'plan_to_watch') {
+                        activeStyle =
+                          'bg-[#DC2626] text-white font-semibold shadow-xs';
+                      }
+
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => handleStatusChange(st)}
+                          className={`min-h-[36px] sm:min-h-[32px] py-1.5 px-2 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                            idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+                          } ${
+                            isActive
+                              ? activeStyle
+                              : 'text-neutral-600 dark:text-[#a1a1aa] hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          {WATCH_STATUS_LABELS[st]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Watched Date Selector (when Completed) */}
+                  {isInWatchlist && currentStatus === 'completed' && (
+                    <div className="flex items-center justify-between pt-0.5 text-xs">
+                      <span className="text-neutral-600 dark:text-[#a1a1aa] flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#DC2626]" />
+                        <span>Date Watched:</span>
+                      </span>
+                      <input
+                        type="date"
+                        value={watchedDate}
+                        max={new Date().toISOString().split('T')[0]}
+                        onChange={(e) => handleWatchedDateChange(e.target.value)}
+                        className="bg-white dark:bg-[#12141b] border border-black/10 dark:border-white/12 rounded-lg px-2.5 py-1.5 text-xs font-mono text-neutral-900 dark:text-[#f4f4f5] focus:outline-none focus:border-[#DC2626] tabular-nums"
+                      />
+                    </div>
+                  )}
+
+                  {/* Personal 10-Star Rating */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <span className="text-xs text-neutral-600 dark:text-[#a1a1aa]">My Rating:</span>
+                    <div className="flex items-center gap-0.5 sm:gap-1 flex-wrap">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => handleRatingClick(star)}
+                          className="p-1 sm:p-0.5 hover:scale-125 transition-transform cursor-pointer"
+                          title={`Rate ${star}/10`}
+                        >
+                          <Star
+                            className={`w-3.5 h-3.5 ${
+                              star <= currentRating
+                                ? 'fill-[#DC2626] text-[#DC2626]'
+                                : 'text-neutral-300 dark:text-white/20 hover:text-neutral-500 dark:hover:text-white/45'
+                            }`}
+                          />
+                        </button>
+                      ))}
+                      <span className="text-xs font-mono font-semibold text-[#DC2626] dark:text-[#ff8787] ml-1 tabular-nums">
+                        {currentRating > 0 ? `${currentRating}/10` : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Personal Notes / Reflections */}
+                  <div className="pt-0.5">
+                    {isEditingNotes ? (
+                      <div className="space-y-2">
+                        <textarea
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                          placeholder="Add personal reflections, favorite scenes, or viewing context..."
+                          className="w-full h-20 p-2.5 text-xs bg-white dark:bg-[#12141b] border border-black/10 dark:border-white/12 rounded-xl text-neutral-900 dark:text-[#f4f4f5] placeholder:text-neutral-400 dark:placeholder:text-[#71717a] focus:outline-none focus:border-[#DC2626] resize-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingNotes(false)}
+                            className="px-3 py-1.5 text-xs text-neutral-600 dark:text-[#a1a1aa] hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveNotes}
+                            className="px-3.5 py-1.5 text-xs font-semibold bg-[#DC2626] hover:bg-[#b91c1c] text-white rounded-lg cursor-pointer transition-colors"
+                          >
+                            Save Reflection
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setIsEditingNotes(true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setIsEditingNotes(true);
+                          }
+                        }}
+                        className="p-2.5 rounded-xl bg-white dark:bg-[#12141b] border border-black/[0.06] dark:border-white/[0.08] text-xs cursor-pointer hover:border-black/15 dark:hover:border-white/20 transition-colors"
+                      >
+                        {notes ? (
+                          <p className="text-neutral-700 dark:text-[#d4d4d8] italic">"{notes}"</p>
+                        ) : (
+                          <p className="text-neutral-500 dark:text-[#a1a1aa] flex items-center justify-between">
+                            <span>Tap to add a private note or review...</span>
+                            <span className="text-[#DC2626] dark:text-[#ff8787] font-medium">+ Add</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </div>
+
+              {/* Right Column: Structured Spec Card & India OTT Availability */}
+              <aside className="space-y-4 h-fit">
+                <div className="rounded-2xl bg-neutral-50/90 dark:bg-[#1c1f2a]/90 border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-3.5">
+                  <h4 className="text-[11px] font-semibold tracking-[0.12em] text-neutral-400 dark:text-[#71717a] uppercase">
+                    Details
+                  </h4>
+
+                  <div className="space-y-3 text-sm">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] uppercase tracking-wider">
+                        Directed By
+                      </span>
+                      <span className="text-sm font-semibold text-neutral-900 dark:text-[#f4f4f5]">
+                        {activeMedia.director}
+                      </span>
+                    </div>
+
+                    {activeMedia.genres.length > 0 && (
+                      <div className="flex flex-col gap-1.5 pt-2 border-t border-black/[0.05] dark:border-white/[0.07]">
+                        <span className="text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] uppercase tracking-wider">
+                          Genres
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeMedia.genres.map((genre) => (
+                            <span
+                              key={genre}
+                              className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#12141b] border border-black/[0.08] dark:border-white/10 text-xs font-medium text-neutral-700 dark:text-[#d4d4d8]"
+                            >
+                              {genre}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3 pt-2 border-t border-black/[0.05] dark:border-white/[0.07]">
+                      <div>
+                        <span className="block text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] uppercase tracking-wider">
+                          Release Year
+                        </span>
+                        <span className="text-sm font-semibold text-neutral-900 dark:text-[#f4f4f5] tabular-nums">
+                          {activeMedia.year > 0 ? activeMedia.year : 'TBA'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] uppercase tracking-wider">
+                          {activeMedia.type === 'movie' ? 'Runtime' : 'Seasons'}
+                        </span>
+                        <span className="text-sm font-semibold text-neutral-900 dark:text-[#f4f4f5]">
+                          {activeMedia.type === 'movie'
+                            ? activeMedia.runtime || '2h 10m'
+                            : `${seasonsList.length || activeMedia.seasons || 1}`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.07]">
+                      <span className="block text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] uppercase tracking-wider">
+                        Audio / Video
+                      </span>
+                      <span className="text-xs font-mono font-medium text-neutral-700 dark:text-[#d4d4d8]">
+                        4K UHD · Dolby Atmos
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Streaming Platforms / Where to Watch in India (IN) */}
+                <div className="rounded-2xl bg-neutral-50/90 dark:bg-[#1c1f2a]/90 border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-neutral-400 dark:text-[#71717a] font-semibold">
+                      Where to Watch (IN)
+                    </span>
+                    {activeMedia.watchProviders?.tmdbWatchUrl && (
                       <a
                         href={activeMedia.watchProviders.tmdbWatchUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] text-[#E11D2E] hover:text-[#C81827] font-medium"
+                        className="inline-flex items-center gap-1 text-[11px] text-[#DC2626] dark:text-[#ff8787] hover:text-[#b91c1c] dark:hover:text-white font-medium transition-colors shrink-0"
+                        title="Open official TMDB / JustWatch India availability page"
                       >
-                        <span>Verify regional availability on TMDB</span>
+                        <span>All Options</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
-                    <p className="text-[10px] text-[#6B7280]">
-                      {activeMedia.watchProviders.attributionText}
+                  </div>
+
+                  {isLoadingDetails && !activeMedia.watchProviders ? (
+                    <div className="flex items-center gap-2 py-2 text-xs text-neutral-500 dark:text-[#a1a1aa]">
+                      <Loader2 className="w-3.5 h-3.5 text-[#DC2626] animate-spin shrink-0" />
+                      <span>Checking India (IN) availability...</span>
+                    </div>
+                  ) : activeMedia.watchProviders?.status === 'available' &&
+                    activeMedia.watchProviders.offers.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {activeMedia.watchProviders.offers.map((offer) => (
+                          <a
+                            key={`${offer.providerId}-${offer.category}`}
+                            href={offer.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white dark:bg-[#12141b] border border-black/[0.06] dark:border-white/[0.08] hover:border-[#DC2626]/35 dark:hover:border-[#DC2626]/50 hover:shadow-xs transition-all"
+                            title={`Watch ${activeMedia.title} on ${offer.providerName} (${offer.categoryLabel}) in India`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {offer.logoUrl ? (
+                                <img
+                                  src={offer.logoUrl}
+                                  alt={offer.providerName}
+                                  className="w-7 h-7 rounded-lg object-cover shrink-0 border border-black/5 dark:border-white/10"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-lg bg-neutral-100 dark:bg-white/10 border border-black/5 dark:border-white/10 flex items-center justify-center text-[11px] font-bold text-[#DC2626] dark:text-[#ff8787] shrink-0">
+                                  {offer.providerName.slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-neutral-900 dark:text-[#f4f4f5] group-hover:text-[#DC2626] dark:group-hover:text-[#ff8787] truncate transition-colors">
+                                  {offer.providerName}
+                                </div>
+                                <div className="text-[10px] text-neutral-500 dark:text-[#a1a1aa] font-medium">
+                                  {offer.categoryLabel} · India
+                                </div>
+                              </div>
+                            </div>
+                            <ExternalLink className="w-3.5 h-3.5 text-neutral-400 dark:text-[#71717a] group-hover:text-[#DC2626] dark:group-hover:text-[#ff8787] shrink-0 transition-colors" />
+                          </a>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-neutral-500 dark:text-[#a1a1aa] leading-snug pt-0.5">
+                        {activeMedia.watchProviders.attributionText}
+                      </p>
+                    </div>
+                  ) : activeMedia.watchProviders?.status === 'none_in_region' ? (
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12141b] border border-black/[0.06] dark:border-white/[0.08] space-y-1.5">
+                      <p className="text-xs text-neutral-600 dark:text-[#d4d4d8]">
+                        No official OTT subscription, free, rental, or purchase providers are currently listed for India (IN).
+                      </p>
+                      {activeMedia.watchProviders.tmdbWatchUrl && (
+                        <a
+                          href={activeMedia.watchProviders.tmdbWatchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] text-[#DC2626] dark:text-[#ff8787] hover:text-[#b91c1c] dark:hover:text-white font-medium"
+                        >
+                          <span>Verify regional availability on TMDB</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      <p className="text-[10px] text-neutral-500 dark:text-[#a1a1aa]">
+                        {activeMedia.watchProviders.attributionText}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-white dark:bg-[#12141b] border border-black/[0.06] dark:border-white/[0.08] space-y-1">
+                      <p className="text-xs text-neutral-500 dark:text-[#a1a1aa]">
+                        Verified clickable India (IN) OTT provider links require an active TMDB API connection.
+                      </p>
+                      <p className="text-[10px] text-neutral-400 dark:text-[#71717a]">
+                        Streaming availability data powered by JustWatch via TMDB.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            </div>
+
+            {/* TV Series Episode Progress & Checklist Section */}
+            {activeMedia.type === 'tv' && (
+              <div className="pt-6 border-t border-black/[0.07] dark:border-white/[0.08] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-['Outfit'] text-base font-bold text-[#18181B] dark:text-[#f4f4f5] tracking-tight flex items-center gap-2">
+                      <Tv className="w-4 h-4 text-[#DC2626]" />
+                      <span>Series Episode Progress &amp; Checklist</span>
+                    </h3>
+                    <p className="text-xs text-neutral-500 dark:text-[#a1a1aa] mt-0.5">
+                      Track watched episodes by season. Watching an episode sets status to Watching; completing all episodes marks the series Completed.
+                    </p>
+                  </div>
+
+                  <div className="bg-neutral-50 dark:bg-[#1c1f2a] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-3 shrink-0 px-3.5 py-2 rounded-xl">
+                    <div className="text-right">
+                      <div className="text-xs font-mono font-bold text-neutral-900 dark:text-[#f4f4f5] tabular-nums">
+                        {totalWatchedCount} / {effectiveTotalEpisodes || '?'} Episodes Watched
+                      </div>
+                      <div className="text-[11px] font-mono text-[#DC2626] dark:text-[#ff8787] tabular-nums">
+                        {overallProgressPct}% Series Complete
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Overall Series Progress Bar */}
+                <div className="w-full h-2 bg-neutral-100 dark:bg-white/10 rounded-full overflow-hidden border border-black/5 dark:border-white/5">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#DC2626] to-emerald-500 transition-all duration-300"
+                    style={{ width: `${overallProgressPct}%` }}
+                  />
+                </div>
+
+                {/* Season Selector Tabs + Batch Season Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+                    {seasonsList.map((s) => {
+                      const sWatched = mediaWatchedEpisodes.filter(
+                        (ep) => ep.seasonNumber === s.seasonNumber
+                      ).length;
+                      const isSelected = selectedSeason === s.seasonNumber;
+                      const displayTotalForTab =
+                        isSelected && seasonEpisodes.length > 0
+                          ? seasonEpisodes.length
+                          : s.episodeCount;
+                      return (
+                        <button
+                          key={s.seasonNumber}
+                          type="button"
+                          onClick={() => setSelectedSeason(s.seasonNumber)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#DC2626] text-white font-semibold'
+                              : 'bg-neutral-100 dark:bg-[#1c1f2a] hover:bg-neutral-200/70 dark:hover:bg-[#252938] text-neutral-700 dark:text-[#d4d4d8]'
+                          }`}
+                        >
+                          <span>Season {s.seasonNumber}</span>
+                          {displayTotalForTab > 0 && (
+                            <span
+                              className={`font-mono text-[11px] tabular-nums ${
+                                isSelected ? 'text-white/85' : 'text-neutral-500 dark:text-[#a1a1aa]'
+                              }`}
+                            >
+                              ({sWatched}/{displayTotalForTab})
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {onToggleSeasonWatched && currentSeasonEpisodeNumbers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onToggleSeasonWatched(
+                          activeMedia,
+                          selectedSeason,
+                          currentSeasonEpisodeNumbers,
+                          !isEntireSeasonWatched,
+                          effectiveTotalEpisodes
+                        )
+                      }
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer border ${
+                        isEntireSeasonWatched
+                          ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-400/35 hover:bg-emerald-100 dark:hover:bg-emerald-500/30'
+                          : 'bg-white dark:bg-[#1c1f2a] border-black/10 dark:border-white/10 text-neutral-700 dark:text-[#d4d4d8] hover:bg-neutral-50 dark:hover:bg-[#252938]'
+                      }`}
+                    >
+                      {isEntireSeasonWatched ? (
+                        <>
+                          <CheckSquare className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300" />
+                          <span>Season {selectedSeason} Completed (Unmark All)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Square className="w-3.5 h-3.5 text-[#DC2626]" />
+                          <span>
+                            Mark All Season {selectedSeason} Watched ({currentSeasonWatchedCount}/
+                            {currentSeasonEpisodeNumbers.length})
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {/* Episodes Checklist Grid */}
+                {isLoadingEpisodes ? (
+                  <div className="py-10 text-center rounded-2xl bg-neutral-50 dark:bg-[#1c1f2a] border border-black/[0.06] dark:border-white/[0.08] space-y-2">
+                    <Loader2 className="w-5 h-5 mx-auto text-[#DC2626] animate-spin" />
+                    <p className="text-xs text-neutral-500 dark:text-[#a1a1aa]">
+                      Loading verified Season {selectedSeason} episodes...
+                    </p>
+                  </div>
+                ) : episodeError ? (
+                  <div className="p-6 text-center rounded-2xl bg-neutral-50 dark:bg-[#1c1f2a] border border-rose-200 dark:border-rose-500/30 space-y-3">
+                    <AlertCircle className="w-6 h-6 mx-auto text-rose-700 dark:text-rose-400" />
+                    <div className="space-y-1 max-w-md mx-auto">
+                      <p className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-[#f4f4f5]">
+                        Could not load Season {selectedSeason} episode metadata
+                      </p>
+                      <p className="text-xs text-neutral-500 dark:text-[#a1a1aa]">{episodeError}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEpisodeRetryTick((t) => t + 1)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-50 dark:bg-[#DC2626]/20 hover:bg-red-100 dark:hover:bg-[#DC2626]/30 text-[#DC2626] dark:text-[#ff8787] border border-red-200 dark:border-[#DC2626]/35 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Retry Loading Season {selectedSeason}</span>
+                    </button>
+                  </div>
+                ) : seasonEpisodes.length === 0 ? (
+                  <div className="p-6 text-center rounded-2xl bg-neutral-50 dark:bg-[#1c1f2a] border border-black/[0.06] dark:border-white/[0.08] space-y-2">
+                    <p className="text-xs sm:text-sm font-medium text-neutral-700 dark:text-[#d4d4d8]">
+                      No verified episodes found for Season {selectedSeason}.
+                    </p>
+                    <p className="text-xs text-neutral-500 dark:text-[#a1a1aa]">
+                      Episode listings will appear here once published in the official catalogue.
                     </p>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-1">
-                    <p className="text-xs text-[#6B7280]">
-                      Verified clickable India (IN) OTT provider links require an active TMDB API connection.
-                    </p>
-                    <p className="text-[10px] text-[#6B7280]">
-                      Streaming availability data powered by JustWatch via TMDB.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right Column: Detailed Story, Credits & Personal Tracker */}
-            <div className="md:col-span-8 space-y-5 sm:space-y-6">
-              {/* Unboxed Metadata Strip */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#6B7280] pb-3.5 sm:pb-4 border-b border-[#E5E7EB]">
-                <div className="flex items-center gap-1 text-[#E11D2E] font-mono">
-                  <Star className="w-4 h-4 fill-[#E11D2E] text-[#E11D2E]" />
-                  <span className="font-bold text-sm text-[#111827] tabular-nums">
-                    {activeMedia.rating.toFixed(1)}
-                  </span>
-                  <span className="text-[#6B7280] text-xs">
-                    / 10 ({activeMedia.voteCount} reviews)
-                  </span>
-                </div>
-                <span aria-hidden="true" className="text-[#4B5563]">·</span>
-                <span>
-                  {activeMedia.type === 'movie'
-                    ? activeMedia.runtime || '2h 10m'
-                    : `${seasonsList.length || activeMedia.seasons || 1} ${
-                        (seasonsList.length || activeMedia.seasons || 1) === 1
-                          ? 'Season'
-                          : 'Seasons'
-                      }${effectiveTotalEpisodes > 0 ? ` · ${effectiveTotalEpisodes} Episodes` : ''}`}
-                </span>
-                <span aria-hidden="true" className="text-[#4B5563]">·</span>
-                <span>{activeMedia.genres.join(' / ')}</span>
-                <span aria-hidden="true" className="hidden sm:inline text-[#4B5563]">·</span>
-                <span className="hidden sm:inline font-mono text-[#374151]">
-                  4K UHD · Dolby Atmos
-                </span>
-              </div>
-
-              {/* Tagline */}
-              {activeMedia.tagline && (
-                <p className="text-sm sm:text-base font-medium text-[#C81827]/90 italic">
-                  "{activeMedia.tagline}"
-                </p>
-              )}
-
-              {/* Synopsis */}
-              <div>
-                <h4 className="text-xs uppercase tracking-wider text-[#6B7280] font-semibold mb-1.5 sm:mb-2">
-                  Overview
-                </h4>
-                <p className="text-xs sm:text-sm text-[#374151] leading-relaxed">
-                  {activeMedia.synopsis}
-                </p>
-              </div>
-
-              {/* Key Creators & Cast */}
-              <div className="space-y-2.5 sm:space-y-3 pt-1 sm:pt-2">
-                <div className="flex items-baseline gap-2 text-xs">
-                  <span className="text-[#6B7280] font-semibold uppercase tracking-wider shrink-0 w-20">
-                    Directed by
-                  </span>
-                  <span className="text-[#111827] font-medium">{activeMedia.director}</span>
-                </div>
-
-                {activeMedia.cast.length > 0 && (
-                  <div className="flex items-start gap-2 text-xs">
-                    <span className="text-[#6B7280] font-semibold uppercase tracking-wider shrink-0 w-20 pt-0.5">
-                      Starring
-                    </span>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[#374151]">
-                      {activeMedia.cast.map((actor, idx) => (
-                        <span key={`${actor.name}-${idx}`}>
-                          <strong className="text-[#111827] font-medium">{actor.name}</strong>
-                          <span className="text-[#6B7280]"> as {actor.role}</span>
-                          {idx < activeMedia.cast.length - 1 && (
-                            <span className="text-[#4B5563] ml-2">·</span>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-baseline gap-2 text-xs">
-                  <span className="text-[#6B7280] font-semibold uppercase tracking-wider shrink-0 w-20">
-                    Mood / Tone
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 text-xs text-[#C81827]/80">
-                    {activeMedia.moods.map((m, i) => (
-                      <span key={m}>
-                        {m.replace(/-/g, ' ')}
-                        {i < activeMedia.moods.length - 1 && (
-                          <span className="text-[#4B5563] ml-1.5">·</span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Personal Cinephile Checklist, Watch Status & Journal */}
-              <div className="mt-4 sm:mt-6 p-3.5 sm:p-4 rounded-xl cm-glass-surface space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-xs uppercase tracking-wider text-[#374151] font-semibold flex items-center gap-1.5">
-                    <Edit3 className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
-                    <span>Checklist Status, Rating &amp; Log</span>
-                  </h4>
-                  {isInWatchlist ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-[#E11D2E]/90 font-medium">
-                        {WATCH_STATUS_LABELS[currentStatus]}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onToggleWatchlist(activeMedia.id, activeMedia)}
-                        className="text-[11px] text-[#6B7280] hover:text-red-700 flex items-center gap-1 transition-colors"
-                        title="Remove from Checklist"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Remove</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="text-[11px] text-[#6B7280]">
-                      Select any status to add to your checklist
-                    </span>
-                  )}
-                </div>
-
-                {/* 5-Stage Status Selector */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 cm-glass-segmented rounded-lg">
-                  {WATCH_STATUS_ORDER.map((st, idx) => {
-                    const isActive = isInWatchlist && currentStatus === st;
-                    let activeStyle = 'bg-[#E5E7EB] text-[#111827] border border-[#D1D5DB] shadow-sm';
-                    if (st === 'completed') {
-                      activeStyle =
-                        'bg-emerald-500/20 text-emerald-700 border border-emerald-500/40 font-semibold';
-                    } else if (st === 'watching') {
-                      activeStyle =
-                        'bg-sky-500/20 text-sky-700 border border-sky-500/40 font-semibold';
-                    } else if (st === 'on_hold') {
-                      activeStyle =
-                        'bg-[#E11D2E]/15 text-[#C81827] border border-[#E11D2E]/40 font-semibold';
-                    } else if (st === 'dropped') {
-                      activeStyle =
-                        'bg-rose-500/20 text-rose-700 border border-rose-500/40 font-semibold';
-                    } else if (st === 'plan_to_watch') {
-                      activeStyle =
-                        'bg-[#E11D2E] text-white font-bold shadow-sm';
-                    }
-
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => handleStatusChange(st)}
-                        className={`min-h-[36px] sm:min-h-0 py-1.5 px-2 text-xs font-medium rounded-md transition-all whitespace-nowrap ${
-                          idx === 0 ? 'col-span-2 sm:col-span-1' : ''
-                        } ${
-                          isActive
-                            ? activeStyle
-                            : 'text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6]'
-                        }`}
-                      >
-                        {WATCH_STATUS_LABELS[st]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Watched Date Selector (when Completed) */}
-                {isInWatchlist && currentStatus === 'completed' && (
-                  <div className="flex items-center justify-between pt-1 text-xs">
-                    <span className="text-[#6B7280] flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-[#E11D2E]" />
-                      <span>Date Watched:</span>
-                    </span>
-                    <input
-                      type="date"
-                      value={watchedDate}
-                      max={new Date().toISOString().split('T')[0]}
-                      onChange={(e) => handleWatchedDateChange(e.target.value)}
-                      className="bg-[#F3F4F6] border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#111827] focus:outline-none focus:border-[#E11D2E] tabular-nums"
-                    />
-                  </div>
-                )}
-
-                {/* Personal 10-Star Rating */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-xs text-[#6B7280]">My Rating:</span>
-                  <div className="flex items-center gap-0.5 sm:gap-1 flex-wrap">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => handleRatingClick(star)}
-                        className="p-1 sm:p-0.5 hover:scale-125 transition-transform"
-                        title={`Rate ${star}/10`}
-                      >
-                        <Star
-                          className={`w-3.5 h-3.5 ${
-                            star <= currentRating
-                              ? 'fill-[#E11D2E] text-[#E11D2E]'
-                              : 'text-[#4B5563] hover:text-[#6B7280]'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                    <span className="text-xs font-mono font-semibold text-[#C81827] ml-1 tabular-nums">
-                      {currentRating > 0 ? `${currentRating}/10` : '—'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Personal Notes / Cinephile Reflections */}
-                <div className="pt-1">
-                  {isEditingNotes ? (
-                    <div className="space-y-2">
-                      <textarea
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Add personal reflections, favorite scenes, or viewing context..."
-                        className="w-full h-20 p-2.5 text-xs bg-[#F3F4F6] border border-[#E5E7EB] rounded-lg text-[#1F2937] placeholder:text-[#6B7280] focus:outline-none focus:border-[#E11D2E] resize-none"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setIsEditingNotes(false)}
-                          className="px-3 py-1.5 text-xs text-[#6B7280] hover:text-[#111827]"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleSaveNotes}
-                          className="px-3 py-1.5 text-xs font-semibold bg-[#E11D2E] text-black rounded-lg hover:bg-[#E11D2E]"
-                        >
-                          Save Reflection
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      onClick={() => setIsEditingNotes(true)}
-                      className="p-2.5 rounded-lg bg-[#F3F4F6] border border-[#E5E7EB] text-xs cursor-pointer hover:border-[#D1D5DB] transition-colors"
-                    >
-                      {notes ? (
-                        <p className="text-[#374151] italic">"{notes}"</p>
-                      ) : (
-                        <p className="text-[#6B7280] flex items-center justify-between">
-                          <span>Tap to add a private note or review...</span>
-                          <span className="text-[#E11D2E]/80">+ Add</span>
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* TV Series Episode Progress & Checklist Section */}
-          {activeMedia.type === 'tv' && (
-            <div className="pt-6 border-t border-[#E5E7EB] space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-['Outfit'] text-base font-bold text-[#111827] tracking-tight flex items-center gap-2">
-                    <Tv className="w-4 h-4 text-[#E11D2E]" />
-                    <span>Series Episode Progress & Checklist</span>
-                  </h3>
-                  <p className="text-xs text-[#6B7280] mt-0.5">
-                    Track watched episodes by season. Watching an episode sets status to Watching; completing all episodes marks the series Completed.
-                  </p>
-                </div>
-
-                <div className="cm-glass-surface flex items-center gap-3 shrink-0 px-3.5 py-2 rounded-xl">
-                  <div className="text-right">
-                    <div className="text-xs font-mono font-bold text-[#111827] tabular-nums">
-                      {totalWatchedCount} / {effectiveTotalEpisodes || '?'} Episodes Watched
-                    </div>
-                    <div className="text-[11px] font-mono text-[#E11D2E] tabular-nums">
-                      {overallProgressPct}% Series Complete
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Overall Series Progress Bar */}
-              <div className="w-full h-2 bg-[#F5F6F8] rounded-full overflow-hidden border border-[#E5E7EB]">
-                <div
-                  className="h-full bg-gradient-to-r from-[#E11D2E] to-emerald-400 transition-all duration-300"
-                  style={{ width: `${overallProgressPct}%` }}
-                />
-              </div>
-
-              {/* Season Selector Tabs + Batch Season Toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-                  {seasonsList.map((s) => {
-                    const sWatched = mediaWatchedEpisodes.filter(
-                      (ep) => ep.seasonNumber === s.seasonNumber
-                    ).length;
-                    const isSelected = selectedSeason === s.seasonNumber;
-                    const displayTotalForTab =
-                      isSelected && seasonEpisodes.length > 0
-                        ? seasonEpisodes.length
-                        : s.episodeCount;
-                    return (
-                      <button
-                        key={s.seasonNumber}
-                        type="button"
-                        onClick={() => setSelectedSeason(s.seasonNumber)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                          isSelected
-                            ? 'bg-[#E11D2E] text-white font-bold'
-                            : 'cm-glass-control text-[#374151] hover:text-[#111827]'
-                        }`}
-                      >
-                        <span>Season {s.seasonNumber}</span>
-                        {displayTotalForTab > 0 && (
-                          <span
-                            className={`font-mono text-[11px] tabular-nums ${
-                              isSelected ? 'text-slate-900' : 'text-[#6B7280]'
-                            }`}
-                          >
-                            ({sWatched}/{displayTotalForTab})
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {onToggleSeasonWatched && currentSeasonEpisodeNumbers.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onToggleSeasonWatched(
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                    {seasonEpisodes.map((ep) => {
+                      const isWatched = watchedSet.has(
+                        `${selectedSeason}:${ep.episodeNumber}`
+                      );
+                      const verifiedEpisodeSource = getAuthorizedEpisodeSource(
                         activeMedia,
                         selectedSeason,
-                        currentSeasonEpisodeNumbers,
-                        !isEntireSeasonWatched,
-                        effectiveTotalEpisodes
-                      )
-                    }
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                      isEntireSeasonWatched
-                        ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 hover:bg-emerald-500/25'
-                        : 'cm-glass-control text-[#1F2937] hover:text-[#111827]'
-                    }`}
-                  >
-                    {isEntireSeasonWatched ? (
-                      <>
-                        <CheckSquare className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Season {selectedSeason} Completed (Unmark All)</span>
-                      </>
-                    ) : (
-                      <>
-                        <Square className="w-3.5 h-3.5 text-[#E11D2E]" />
-                        <span>
-                          Mark All Season {selectedSeason} Watched ({currentSeasonWatchedCount}/
-                          {currentSeasonEpisodeNumbers.length})
-                        </span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
+                        ep.episodeNumber
+                      );
+                      const displayEpName =
+                        verifiedEpisodeSource?.episodeTitle &&
+                        (!ep.name || /^Episode \d+$/i.test(ep.name))
+                          ? verifiedEpisodeSource.episodeTitle
+                          : ep.name;
+                      const displayRuntime =
+                        verifiedEpisodeSource?.durationMinutes || ep.runtime;
+                      const externalEpisodeSearchUrl = buildEpisodeYoutubeSearchUrl(
+                        activeMedia.title,
+                        selectedSeason,
+                        ep.episodeNumber,
+                        displayEpName,
+                        onlinePlayback?.officialChannelGuide?.channelName
+                      );
 
-              {/* Episodes Checklist Grid */}
-              {isLoadingEpisodes ? (
-                <div className="py-10 text-center rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2">
-                  <Loader2 className="w-5 h-5 mx-auto text-[#E11D2E] animate-spin" />
-                  <p className="text-xs text-[#6B7280]">
-                    Loading verified Season {selectedSeason} episodes...
-                  </p>
-                </div>
-              ) : episodeError ? (
-                <div className="p-6 text-center rounded-xl bg-[#F9FAFB] border border-rose-500/20 space-y-3">
-                  <AlertCircle className="w-6 h-6 mx-auto text-rose-700" />
-                  <div className="space-y-1 max-w-md mx-auto">
-                    <p className="text-xs sm:text-sm font-semibold text-[#111827]">
-                      Could not load Season {selectedSeason} episode metadata
-                    </p>
-                    <p className="text-xs text-[#6B7280]">{episodeError}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setEpisodeRetryTick((t) => t + 1)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E11D2E]/15 hover:bg-[#E11D2E]/23 text-[#C81827] border border-[#E11D2E]/40 text-xs font-semibold transition-colors"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Retry Loading Season {selectedSeason}</span>
-                  </button>
-                </div>
-              ) : seasonEpisodes.length === 0 ? (
-                <div className="p-6 text-center rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2">
-                  <p className="text-xs sm:text-sm font-medium text-[#374151]">
-                    No verified episodes found for Season {selectedSeason}.
-                  </p>
-                  <p className="text-xs text-[#6B7280]">
-                    Episode listings will appear here once published in the official catalogue.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
-                  {seasonEpisodes.map((ep) => {
-                    const isWatched = watchedSet.has(
-                      `${selectedSeason}:${ep.episodeNumber}`
-                    );
-                    const verifiedEpisodeSource = getAuthorizedEpisodeSource(
-                      activeMedia,
-                      selectedSeason,
-                      ep.episodeNumber
-                    );
-                    const displayEpName =
-                      verifiedEpisodeSource?.episodeTitle &&
-                      (!ep.name || /^Episode \d+$/i.test(ep.name))
-                        ? verifiedEpisodeSource.episodeTitle
-                        : ep.name;
-                    const displayRuntime =
-                      verifiedEpisodeSource?.durationMinutes || ep.runtime;
-                    const externalEpisodeSearchUrl = buildEpisodeYoutubeSearchUrl(
-                      activeMedia.title,
-                      selectedSeason,
-                      ep.episodeNumber,
-                      displayEpName,
-                      onlinePlayback?.officialChannelGuide?.channelName
-                    );
-
-                    return (
-                      <div
-                        key={`${selectedSeason}-${ep.episodeNumber}`}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() =>
-                          onToggleEpisodeWatched?.(
-                            activeMedia,
-                            selectedSeason,
-                            ep.episodeNumber,
-                            !isWatched,
-                            effectiveTotalEpisodes
-                          )
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
+                      return (
+                        <div
+                          key={`${selectedSeason}-${ep.episodeNumber}`}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() =>
                             onToggleEpisodeWatched?.(
                               activeMedia,
                               selectedSeason,
                               ep.episodeNumber,
                               !isWatched,
                               effectiveTotalEpisodes
-                            );
+                            )
                           }
-                        }}
-                        className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                          isWatched
-                            ? 'bg-emerald-500/10 border-emerald-500/30 text-[#111827]'
-                            : 'bg-[#F9FAFB] border-[#E5E7EB] text-[#374151] hover:border-[#D1D5DB] hover:bg-[#F5F6F8]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border transition-colors ${
-                              isWatched
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-[#F3F4F6] border-[#D1D5DB] text-transparent'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-xs">
-                              <span className="font-mono font-bold text-[#E11D2E] tabular-nums shrink-0">
-                                S{String(selectedSeason).padStart(2, '0')}E
-                                {String(ep.episodeNumber).padStart(2, '0')}
-                              </span>
-                              <span
-                                className={`font-medium truncate ${
-                                  isWatched ? 'line-through text-[#374151]' : 'text-[#111827]'
-                                }`}
-                              >
-                                {displayEpName}
-                              </span>
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onToggleEpisodeWatched?.(
+                                activeMedia,
+                                selectedSeason,
+                                ep.episodeNumber,
+                                !isWatched,
+                                effectiveTotalEpisodes
+                              );
+                            }
+                          }}
+                          className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            isWatched
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/35 text-neutral-900 dark:text-[#f4f4f5]'
+                              : 'bg-neutral-50 dark:bg-[#1c1f2a] border-black/[0.06] dark:border-white/[0.08] text-neutral-700 dark:text-[#d4d4d8] hover:border-black/15 dark:hover:border-white/20 hover:bg-neutral-100/70 dark:hover:bg-[#232736]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border transition-colors ${
+                                isWatched
+                                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                                  : 'bg-white dark:bg-[#12141b] border-neutral-300 dark:border-white/20 text-transparent'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
                             </div>
-                            {(ep.airDate || displayRuntime) && (
-                              <div className="flex items-center gap-2 text-[11px] text-[#6B7280] font-mono tabular-nums mt-0.5">
-                                {ep.airDate && <span>{ep.airDate}</span>}
-                                {ep.airDate && displayRuntime && <span>·</span>}
-                                {displayRuntime && <span>{displayRuntime}m</span>}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 text-xs">
+                                <span className="font-mono font-bold text-[#DC2626] dark:text-[#ff8787] tabular-nums shrink-0">
+                                  S{String(selectedSeason).padStart(2, '0')}E
+                                  {String(ep.episodeNumber).padStart(2, '0')}
+                                </span>
+                                <span
+                                  className={`font-medium truncate ${
+                                    isWatched ? 'line-through text-neutral-500 dark:text-[#a1a1aa]' : 'text-neutral-900 dark:text-[#f4f4f5]'
+                                  }`}
+                                >
+                                  {displayEpName}
+                                </span>
                               </div>
+                              {(ep.airDate || displayRuntime) && (
+                                <div className="flex items-center gap-2 text-[11px] text-neutral-500 dark:text-[#a1a1aa] font-mono tabular-nums mt-0.5">
+                                  {ep.airDate && <span>{ep.airDate}</span>}
+                                  {ep.airDate && displayRuntime && <span>·</span>}
+                                  {displayRuntime && <span>{displayRuntime}m</span>}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {verifiedEpisodeSource && onPlayOnline ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onPlayOnline(
+                                    activeMedia,
+                                    selectedSeason,
+                                    ep.episodeNumber
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/20 hover:bg-emerald-100 dark:hover:bg-emerald-500/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/35 text-[11px] font-semibold transition-colors cursor-pointer"
+                                title={`Play S${String(selectedSeason).padStart(
+                                  2,
+                                  '0'
+                                )}E${String(ep.episodeNumber).padStart(
+                                  2,
+                                  '0'
+                                )} (${verifiedEpisodeSource.channelName})`}
+                              >
+                                <Play className="w-3 h-3 fill-current" />
+                                <span>Play</span>
+                              </button>
+                            ) : (
+                              <a
+                                href={externalEpisodeSearchUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-[#12141b] hover:bg-neutral-100 dark:hover:bg-white/10 text-neutral-600 dark:text-[#a1a1aa] hover:text-[#DC2626] dark:hover:text-[#ff8787] border border-black/[0.08] dark:border-white/10 text-[10px] font-medium transition-colors"
+                                title={`Search official YouTube channels for S${String(
+                                  selectedSeason
+                                ).padStart(2, '0')}E${String(ep.episodeNumber).padStart(
+                                  2,
+                                  '0'
+                                )}`}
+                              >
+                                <span>YT</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
                             )}
+
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 ${
+                                isWatched
+                                  ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-500/25'
+                                  : 'text-neutral-500 dark:text-[#a1a1aa]'
+                              }`}
+                            >
+                              {isWatched ? 'Watched' : 'Mark'}
+                            </span>
                           </div>
                         </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {verifiedEpisodeSource && onPlayOnline ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onPlayOnline(
-                                  activeMedia,
-                                  selectedSeason,
-                                  ep.episodeNumber
-                                );
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 border border-emerald-500/40 text-[11px] font-semibold transition-colors"
-                              title={`Play S${String(selectedSeason).padStart(
-                                2,
-                                '0'
-                              )}E${String(ep.episodeNumber).padStart(
-                                2,
-                                '0'
-                              )} (${verifiedEpisodeSource.channelName})`}
-                            >
-                              <Play className="w-3 h-3 fill-current" />
-                              <span>Play</span>
-                            </button>
-                          ) : (
-                            <a
-                              href={externalEpisodeSearchUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F3F4F6] hover:bg-[#ECEEF2] text-[#6B7280] hover:text-[#C81827] border border-[#E5E7EB] text-[10px] font-medium transition-colors"
-                              title={`Search official YouTube channels for S${String(
-                                selectedSeason
-                              ).padStart(2, '0')}E${String(ep.episodeNumber).padStart(
-                                2,
-                                '0'
-                              )}`}
-                            >
-                              <span>YT</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
-                          )}
-
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded shrink-0 ${
-                              isWatched
-                                ? 'text-emerald-700 bg-emerald-500/15'
-                                : 'text-[#6B7280]'
-                            }`}
-                          >
-                            {isWatched ? 'Watched' : 'Mark'}
+            {/* Similar Recommendations Section */}
+            {similarItems.length > 0 ? (
+              <div className="pt-6 border-t border-black/[0.07] dark:border-white/[0.08]">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h3 className="font-['Outfit'] text-base font-bold text-[#18181B] dark:text-[#f4f4f5] tracking-tight">
+                    You Might Also Enjoy
+                  </h3>
+                  <span className="text-xs text-neutral-500 dark:text-[#a1a1aa] hidden sm:inline">
+                    Based on genres and mood resonance
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
+                  {similarItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectSimilar(item)}
+                      className="group text-left cursor-pointer rounded-2xl overflow-hidden bg-neutral-50 dark:bg-[#1c1f2a] border border-black/[0.06] dark:border-white/[0.08] hover:border-[#DC2626]/35 dark:hover:border-[#DC2626]/50 hover:shadow-md transition-all p-2"
+                    >
+                      <MediaPoster media={item} aspect="poster" />
+                      <div className="mt-2 text-xs">
+                        <div className="text-neutral-900 dark:text-[#f4f4f5] font-semibold truncate group-hover:text-[#DC2626] dark:group-hover:text-[#ff8787] transition-colors">
+                          {item.title}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-[#a1a1aa] mt-0.5">
+                          <span className="tabular-nums">{item.year}</span>
+                          <span className="text-[#DC2626] dark:text-[#ff8787] font-mono tabular-nums">
+                            ★ {item.rating.toFixed(1)}
                           </span>
                         </div>
                       </div>
-                    );
-                  })}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* Similar Recommendations Section */}
-          {similarItems.length > 0 && (
-            <div className="pt-6 border-t border-[#E5E7EB]">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-['Outfit'] text-base font-bold text-[#111827] tracking-tight">
-                  You Might Also Enjoy
-                </h3>
-                <span className="text-xs text-[#6B7280]">Based on genres and mood resonance</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {similarItems.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => onSelectSimilar(item)}
-                    className="group cursor-pointer rounded-lg overflow-hidden bg-[#F5F6F8] border border-[#E5E7EB] hover:border-[#E11D2E]/40 transition-all p-2"
-                  >
-                    <MediaPoster media={item} aspect="poster" />
-                    <div className="mt-2 text-xs">
-                      <div className="text-[#111827] font-semibold truncate group-hover:text-[#E11D2E] transition-colors">
-                        {item.title}
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-[#6B7280] mt-0.5">
-                        <span className="tabular-nums">{item.year}</span>
-                        <span className="text-[#E11D2E]/90 font-mono tabular-nums">
-                          ★ {item.rating.toFixed(1)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            ) : isLoadingDetails ? (
+              <div className="pt-6 border-t border-black/[0.07] dark:border-white/[0.08]">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h3 className="font-['Outfit'] text-base font-bold text-[#18181B] dark:text-[#f4f4f5] tracking-tight">
+                    You Might Also Enjoy
+                  </h3>
+                </div>
+                <DetailSimilarSkeleton count={4} />
               </div>
-            </div>
-          )}
+            ) : null}
+          </div>
         </div>
       </motion.div>
     </motion.div>
   );
 };
+

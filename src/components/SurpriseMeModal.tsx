@@ -89,16 +89,16 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
         className="relative z-10 w-full max-w-xl cm-glass-panel rounded-2xl overflow-hidden p-6 sm:p-8"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E5E7EB] dark:border-white/10">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-[#E11D2E]/15 text-[#E11D2E] border border-[#E11D2E]/30">
               <Dice5 className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-['Outfit'] text-lg font-bold text-[#111827]">
+              <h3 className="font-['Outfit'] text-lg font-bold text-[#111827] dark:text-[#f4f4f5]">
                 ReelRoulette
               </h3>
-              <p className="text-xs text-[#6B7280]">
+              <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                 Let fate curate your next cinematic journey
               </p>
             </div>
@@ -106,7 +106,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg cm-glass-control active:scale-90 transition-transform"
+            className="p-1.5 text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-white rounded-lg cm-glass-control active:scale-90 transition-transform"
           >
             <X className="w-5 h-5" />
           </button>
@@ -114,7 +114,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
 
         {/* Mood filter pill selector (Interactive filter button group) */}
         <div className="mt-5">
-          <span className="text-xs uppercase tracking-wider text-[#6B7280] font-semibold block mb-2">
+          <span className="text-xs uppercase tracking-wider text-[#6B7280] dark:text-[#a1a1aa] font-semibold block mb-2">
             Target Vibe / Mood
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -126,8 +126,8 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
                 transition={SPRING_TACTILE}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   selectedMood === m.id
-                    ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
-                    : 'cm-glass-control text-[#374151] hover:text-[#111827]'
+                    ? 'bg-[#E11D2E] text-white font-semibold shadow-sm'
+                    : 'cm-glass-control text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white'
                 }`}
               >
                 {m.label}
@@ -143,26 +143,26 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
               isRolling ? 'opacity-50 scale-95' : 'opacity-100 scale-100'
             }`}
           >
-            <div className="w-24 shrink-0 rounded-lg overflow-hidden border border-[#E5E7EB]">
+            <div className="w-24 shrink-0 rounded-lg overflow-hidden border border-[#E5E7EB] dark:border-white/10">
               <MediaPoster media={pickedItem} aspect="poster" />
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 text-xs text-[#6B7280] mb-1">
+              <div className="flex items-center gap-1.5 text-xs text-[#6B7280] dark:text-[#a1a1aa] mb-1">
                 <span>{pickedItem.year}</span>
                 <span aria-hidden="true">·</span>
                 <span>{pickedItem.type === 'movie' ? 'Film' : `${pickedItem.seasons} Seasons`}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#E11D2E] font-mono font-medium flex items-center gap-0.5">
+                <span className="text-[#E11D2E] dark:text-[#ff8787] font-mono font-medium flex items-center gap-0.5">
                   <Star className="w-3 h-3 fill-[#E11D2E]" />
                   {pickedItem.rating.toFixed(1)}
                 </span>
               </div>
 
-              <h4 className="font-['Outfit'] text-lg font-bold text-[#111827] truncate">
+              <h4 className="font-['Outfit'] text-lg font-bold text-[#111827] dark:text-[#f4f4f5] truncate">
                 {pickedItem.title}
               </h4>
-              <p className="text-xs text-[#374151] line-clamp-2 mt-1">
+              <p className="text-xs text-[#374151] dark:text-[#d4d4d8] line-clamp-2 mt-1">
                 {pickedItem.synopsis}
               </p>
 
@@ -172,7 +172,7 @@ export const SurpriseMeModal: React.FC<SurpriseMeModalProps> = ({
                     onClose();
                     onSelectMedia(pickedItem);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-black font-semibold text-xs hover:bg-slate-200 transition-colors active:scale-[0.97]"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111827] dark:bg-white text-white dark:text-black font-semibold text-xs hover:bg-[#1f2937] dark:hover:bg-slate-200 transition-colors active:scale-[0.97]"
                 >
                   <span>Open Title Details</span>
                   <ArrowRight className="w-3 h-3" />

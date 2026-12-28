@@ -233,12 +233,12 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
         className="relative z-10 w-full max-w-md cm-glass-panel rounded-2xl overflow-hidden my-auto"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E5E7EB] dark:border-white/[0.08] flex items-center justify-between">
           <div>
-            <h3 className="font-['Outfit'] text-lg font-bold text-[#111827]">
+            <h3 className="font-['Outfit'] text-lg font-bold text-[#111827] dark:text-[#f4f4f5]">
               Preview &amp; Frame Profile Photo
             </h3>
-            <p className="text-xs text-[#6B7280] font-mono">
+            <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa] font-mono">
               {file.name} ({fileSizeMb} MB)
             </p>
           </div>
@@ -247,7 +247,7 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
             disabled={isUploading}
             onClick={onClose}
             aria-label="Close crop modal"
-            className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg cm-glass-control disabled:opacity-40"
+            className="p-1.5 text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-[#f4f4f5] rounded-lg cm-glass-control disabled:opacity-40"
           >
             <X className="w-4 h-4" />
           </button>
@@ -257,21 +257,21 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
         <div className="p-6 space-y-5">
           {/* Error Banner */}
           {(error || imageLoadError) && (
-            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-200 space-y-2.5">
               <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
                 <span>{imageLoadError || error}</span>
               </div>
 
               {bucketSetupNeeded && (
                 <div className="pt-2 border-t border-red-500/20 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#C81827]">
+                  <span className="text-[11px] text-[#C81827] dark:text-[#fb7185]">
                     Run the storage setup script in Supabase SQL Editor:
                   </span>
                   <button
                     type="button"
                     onClick={handleCopyBucketSql}
-                    className="px-2.5 py-1 rounded-lg bg-[#E11D2E] text-white font-bold text-[11px] flex items-center gap-1 shrink-0 hover:bg-[#E11D2E]"
+                    className="px-2.5 py-1 rounded-lg bg-[#E11D2E] text-white font-bold text-[11px] flex items-center gap-1 shrink-0 hover:bg-[#C81827]"
                   >
                     {copiedSql ? (
                       <>
@@ -297,7 +297,7 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              className={`relative w-[240px] h-[240px] rounded-2xl overflow-hidden border-2 border-[#E11D2E]/50 bg-white shadow-xl select-none touch-none ${
+              className={`relative w-[240px] h-[240px] rounded-2xl overflow-hidden border-2 border-[#E11D2E]/50 bg-white dark:bg-[#111218] shadow-xl select-none touch-none ${
                 isUploading ? 'opacity-60 cursor-wait' : 'cursor-grab active:cursor-grabbing'
               }`}
               title="Drag to reposition your photo"
@@ -313,22 +313,22 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
               <div className="absolute inset-0 pointer-events-none rounded-full border-2 border-[#E11D2E]/60 shadow-[0_0_0_9999px_rgba(9,10,15,0.48)]" />
 
               {isUploading && (
-                <div className="absolute inset-0 bg-black/65 flex flex-col items-center justify-center gap-2 text-xs font-semibold text-[#C81827]">
+                <div className="absolute inset-0 bg-black/65 flex flex-col items-center justify-center gap-2 text-xs font-semibold text-white dark:text-[#fda4af]">
                   <Loader2 className="w-6 h-6 animate-spin text-[#E11D2E]" />
                   <span>Uploading to Supabase Storage...</span>
                 </div>
               )}
             </div>
 
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#6B7280]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#6B7280] dark:text-[#a1a1aa]">
               <Move className="w-3 h-3 text-[#E11D2E]" />
               <span>Drag image to reposition · Use slider below to zoom</span>
             </span>
           </div>
 
           {/* Zoom & Reset Controls */}
-          <div className="flex items-center gap-3 bg-[#F3F4F6] border border-[#E5E7EB] px-3.5 py-2.5 rounded-xl">
-            <ZoomOut className="w-4 h-4 text-[#6B7280] shrink-0" />
+          <div className="flex items-center gap-3 bg-[#F3F4F6] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/[0.08] px-3.5 py-2.5 rounded-xl">
+            <ZoomOut className="w-4 h-4 text-[#6B7280] dark:text-[#a1a1aa] shrink-0" />
             <input
               type="range"
               min="1"
@@ -340,23 +340,23 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
               aria-label="Zoom profile photo"
               className="w-full accent-[#E11D2E] cursor-pointer"
             />
-            <ZoomIn className="w-4 h-4 text-[#6B7280] shrink-0" />
+            <ZoomIn className="w-4 h-4 text-[#6B7280] dark:text-[#a1a1aa] shrink-0" />
             <button
               type="button"
               disabled={isUploading}
               onClick={handleResetCrop}
               title="Reset position and zoom"
-              className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg hover:bg-[#F3F4F6] transition-colors"
+              className="p-1.5 text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-[#f4f4f5] rounded-lg hover:bg-[#E5E7EB]/60 dark:hover:bg-[#2a2e3d] transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Public Avatar URL & RLS Security Notice */}
-          <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] flex items-start gap-2.5 text-[11px] text-[#6B7280] leading-relaxed">
+          <div className="p-3 rounded-xl bg-[#F9FAFB] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/[0.08] flex items-start gap-2.5 text-[11px] text-[#6B7280] dark:text-[#a1a1aa] leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-[#E11D2E] shrink-0 mt-0.5" />
             <span>
-              Profile photos are stored in the public <code className="text-[#1F2937] font-mono">avatars</code> bucket so your avatar can be displayed across CineMax. Public avatar URLs can be viewed by anyone who has the URL, while upload and delete permissions are strictly restricted to your account via Supabase RLS.
+              Profile photos are stored in the public <code className="text-[#1F2937] dark:text-[#e4e4e7] font-mono">avatars</code> bucket so your avatar can be displayed across CineMax. Public avatar URLs can be viewed by anyone who has the URL, while upload and delete permissions are strictly restricted to your account via Supabase RLS.
             </span>
           </div>
 
@@ -366,7 +366,7 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
               type="button"
               disabled={isUploading}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-[#6B7280] hover:text-[#111827] disabled:opacity-40"
+              className="px-4 py-2 rounded-xl text-xs font-medium text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-[#f4f4f5] disabled:opacity-40"
             >
               Cancel
             </button>

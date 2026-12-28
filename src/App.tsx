@@ -12,7 +12,14 @@ import {
 } from './types';
 import { MEDIA_ITEMS } from './data/mediaData';
 import { EXTRA_ANCHOR_ITEMS } from './data/franchiseData';
-import { CatalogueCategory } from './services/mediaApi';
+import { CatalogueCategory, fetchTitleByDeepLink } from './services/mediaApi';
+import {
+  getTitleDeepLinkSlug,
+  mediaMatchesDeepLink,
+  parseTitleDeepLink,
+  ParsedTitleDeepLink,
+  updateUrlTitleParam,
+} from './utils/deepLinks';
 import {
   dedupeMediaItems,
   getCanonicalMediaKey,
@@ -49,6 +56,7 @@ import {
 import { HomeView } from './components/HomeView';
 import { AuthScreen, AuthScreenMode } from './components/AuthScreen';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
+import { useToast } from './components/ui/ToastProvider';
 import {
   getAllOfflineViewedMediaItems,
   getCloudUserOfflineSnapshot,
@@ -213,6 +221,7 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<TabView>(() =>
     isUrlAdminRoute() ? 'admin' : 'home'
   );
+  const toast = useToast();
   const [homeHubMode, setHomeHubMode] = useState<HomeHubMode>('all');
   const [isAuthInitializing, setIsAuthInitializing] = useState<boolean>(true);
   const [adminAccessState, setAdminAccessState] =
@@ -255,6 +264,78 @@ export default function App() {
     }
   }, []);
 
+  const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
+  const selectedMediaRef = useRef<MediaItem | null>(null);
+  selectedMediaRef.current = selectedMedia;
+  const deepLinkHydrationDoneRef = useRef<boolean>(false);
+  const activeDeepLinkRequestRef = useRef<number>(0);
+
+  const handleCloseDetailModal = useCallback(() => {
+    activeDeepLinkRequestRef.current += 1;
+    setSelectedMedia(null);
+    updateUrlTitleParam(null, 'replace');
+  }, []);
+
+  const resolveAndOpenDeepLink = useCallback(
+    async (
+      deepLink: ParsedTitleDeepLink,
+      options: { showLoadingToast?: boolean } = {}
+    ) => {
+      const { knownMediaById: mediaMapNow, activeWatchlist: listNow } =
+        runtimeStateRef.current;
+
+      // 1. Immediate match from in-memory catalogue or watchlist snapshots
+      for (const candidate of mediaMapNow.values()) {
+        if (mediaMatchesDeepLink(candidate, deepLink)) {
+          setSelectedMedia(candidate);
+          return;
+        }
+      }
+      for (const entry of listNow) {
+        if (entry.mediaSnapshot && mediaMatchesDeepLink(entry.mediaSnapshot, deepLink)) {
+          setSelectedMedia(entry.mediaSnapshot);
+          return;
+        }
+      }
+
+      // 2. Remote fetch via backend proxy / TMDB detail endpoint
+      const reqId = ++activeDeepLinkRequestRef.current;
+      const loadingToastId = options.showLoadingToast
+        ? toast.info('Loading shared title…', { duration: 10000 })
+        : '';
+
+      try {
+        const fetched = await fetchTitleByDeepLink(
+          deepLink.mediaType,
+          deepLink.rawId,
+          deepLink.tmdbId
+        );
+        if (reqId !== activeDeepLinkRequestRef.current) {
+          if (loadingToastId) toast.dismiss(loadingToastId);
+          return;
+        }
+        if (loadingToastId) toast.dismiss(loadingToastId);
+
+        if (fetched) {
+          handleRegisterMedia([fetched]);
+          setSelectedMedia(fetched);
+        } else {
+          toast.error('Could not load shared title');
+          updateUrlTitleParam(null, 'replace');
+        }
+      } catch {
+        if (reqId !== activeDeepLinkRequestRef.current) {
+          if (loadingToastId) toast.dismiss(loadingToastId);
+          return;
+        }
+        if (loadingToastId) toast.dismiss(loadingToastId);
+        toast.error('Could not load shared title');
+        updateUrlTitleParam(null, 'replace');
+      }
+    },
+    [toast]
+  );
+
   useEffect(() => {
     const handlePopState = () => {
       if (isUrlAdminRoute()) {
@@ -262,11 +343,23 @@ export default function App() {
       } else {
         setCurrentTab((prev) => (prev === 'admin' ? 'home' : prev));
       }
+
+      const parsed = parseTitleDeepLink(window.location.search);
+      if (!parsed) {
+        activeDeepLinkRequestRef.current += 1;
+        setSelectedMedia(null);
+        return;
+      }
+
+      const currentOpen = selectedMediaRef.current;
+      if (currentOpen && mediaMatchesDeepLink(currentOpen, parsed)) {
+        return;
+      }
+      void resolveAndOpenDeepLink(parsed, { showLoadingToast: false });
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-  const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
+  }, [resolveAndOpenDeepLink]);
   const [trailerMedia, setTrailerMedia] = useState<MediaItem | null>(null);
   const [onlinePlaybackTarget, setOnlinePlaybackTarget] = useState<{
     media: MediaItem;
@@ -817,18 +910,162 @@ export default function App() {
     verifiedAdminUserId,
   });
 
-  // Global keyboard shortcut for search (Ctrl+K or Cmd+K) when authenticated
+  // Hydrate initial ?title= deep-link once authenticated (never strips param while on AuthScreen)
+  useEffect(() => {
+    if (!isAuthenticated || deepLinkHydrationDoneRef.current) return;
+    deepLinkHydrationDoneRef.current = true;
+    const rawTitleParam = new URLSearchParams(window.location.search).get('title');
+    if (!rawTitleParam) return;
+
+    const parsed = parseTitleDeepLink(window.location.search);
+    if (!parsed) {
+      toast.error('Could not load shared title');
+      updateUrlTitleParam(null, 'replace');
+      return;
+    }
+
+    void resolveAndOpenDeepLink(parsed, { showLoadingToast: true });
+  }, [isAuthenticated, resolveAndOpenDeepLink, toast]);
+
+  // Centralized global keyboard shortcuts: Ctrl+K / ⌘K, /, and top-most-only layered Escape
   useEffect(() => {
     if (!isAuthenticated) return;
+
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (el.isContentEditable) return true;
+      return Boolean(el.closest('[contenteditable="true"]'));
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      // 1. Ctrl+K / Cmd+K — Toggle Spotlight Search from anywhere (avoid trapping behind DetailModal)
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        if (onlinePlaybackTarget) {
+          return;
+        }
         e.preventDefault();
+        e.stopPropagation();
+        if (selectedMediaRef.current) {
+          handleCloseDetailModal();
+          setIsSearchOpen(true);
+          return;
+        }
+        setNotificationsOpen(false);
         setIsSearchOpen((prev) => !prev);
+        return;
+      }
+
+      // 2. `/` shortcut — Open Search when not typing and no blocking modal is open
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !isEditableElement(e.target)
+      ) {
+        const hasBlockingModal = Boolean(
+          onlinePlaybackTarget ||
+            selectedMediaRef.current ||
+            trailerMedia ||
+            isSurpriseOpen ||
+            isImportCompletedModalOpen ||
+            isChangePasswordModalOpen ||
+            isAuthModalOpen ||
+            isSearchOpen
+        );
+        if (!hasBlockingModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          setNotificationsOpen(false);
+          setIsSearchOpen(true);
+        }
+        return;
+      }
+
+      // 3. Layered Escape — dismiss ONLY the single top-most open layer
+      if (e.key === 'Escape') {
+        // Priority 1: OnlinePlayerModal (z-[75])
+        if (onlinePlaybackTarget) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setOnlinePlaybackTarget(null);
+          return;
+        }
+        // Priority 2: DetailModal (z-[60])
+        if (selectedMediaRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          handleCloseDetailModal();
+          return;
+        }
+        // Priority 3: SearchOverlay (z-50)
+        if (isSearchOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setIsSearchOpen(false);
+          return;
+        }
+        // Priority 4: Active Tool / Trailer / Auth Modals (z-50)
+        if (trailerMedia) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setTrailerMedia(null);
+          return;
+        }
+        if (isSurpriseOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setIsSurpriseOpen(false);
+          return;
+        }
+        if (isImportCompletedModalOpen) {
+          // Defer to ImportCompletedModal's internal busy-state Escape guard
+          return;
+        }
+        if (isChangePasswordModalOpen) {
+          // Defer to ChangePasswordModal's internal submitting Escape guard
+          return;
+        }
+        if (isAuthModalOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setIsAuthModalOpen(false);
+          return;
+        }
+        // Priority 5: Header notifications dropdown (Navbar handles its own drawer/menus if open)
+        if (notificationsOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setNotificationsOpen(false);
+          return;
+        }
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAuthenticated]);
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [
+    isAuthenticated,
+    onlinePlaybackTarget,
+    isSearchOpen,
+    trailerMedia,
+    isSurpriseOpen,
+    isImportCompletedModalOpen,
+    isChangePasswordModalOpen,
+    isAuthModalOpen,
+    notificationsOpen,
+    handleCloseDetailModal,
+  ]);
 
   // Precompute O(1) lookup Maps for knownMedia, watchlist status, and episode counts across 150+ cards
   const knownMediaById = useMemo(() => {
@@ -936,40 +1173,70 @@ export default function App() {
         isAuthenticated: isAuthNow,
         authUser: userNow,
         cloudWatchlist: cloudNow,
+        activeWatchlist: activeNow,
         knownMediaById: mediaMapNow,
       } = runtimeStateRef.current;
       const snapshot = mediaObj || mediaMapNow.get(mediaId);
+      const displayTitle = snapshot?.title ? `"${snapshot.title}"` : 'Title';
 
       if (!isAuthNow || !userNow) {
-        setLocalWatchlist((prev) => {
-          const exists = prev.some((item) => item.mediaId === mediaId);
-          if (exists) {
-            return prev.filter((item) => item.mediaId !== mediaId);
-          } else {
-            const newEntry: WatchlistEntry = {
-              mediaId,
-              status: 'plan_to_watch',
-              isFavourite: false,
-              addedAt: new Date().toISOString().split('T')[0],
-              personalRating: 0,
-              mediaSnapshot: snapshot,
-            };
-            return [newEntry, ...prev];
-          }
-        });
+        const existingLocal = activeNow.find((item) => item.mediaId === mediaId);
+        if (existingLocal) {
+          setLocalWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
+          toast.info(`Removed ${displayTitle} from Checklist`, {
+            actionLabel: 'Undo',
+            onAction: () => {
+              setLocalWatchlist((prev) =>
+                prev.some((i) => i.mediaId === mediaId) ? prev : [existingLocal, ...prev]
+              );
+            },
+          });
+        } else {
+          const newEntry: WatchlistEntry = {
+            mediaId,
+            status: 'plan_to_watch',
+            isFavourite: false,
+            addedAt: new Date().toISOString().split('T')[0],
+            personalRating: 0,
+            mediaSnapshot: snapshot,
+          };
+          setLocalWatchlist((prev) =>
+            prev.some((i) => i.mediaId === mediaId) ? prev : [newEntry, ...prev]
+          );
+          toast.success(`Added ${displayTitle} to Checklist`);
+        }
         return;
       }
 
-      const exists = cloudNow.some((item) => item.mediaId === mediaId);
-      if (exists) {
+      const existingCloud = cloudNow.find((item) => item.mediaId === mediaId);
+      if (existingCloud) {
         const previous = [...cloudNow];
         setCloudWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
+        const undoRestore = () => {
+          setCloudWatchlist((prev) =>
+            prev.some((i) => i.mediaId === mediaId) ? prev : [existingCloud, ...prev]
+          );
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            enqueueOfflineMutation({
+              dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+              userId: userNow.id,
+              type: 'UPSERT_WATCHLIST',
+              entry: existingCloud,
+            });
+            return;
+          }
+          void upsertWatchlistItem(userNow.id, existingCloud);
+        };
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
           enqueueOfflineMutation({
             dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
             userId: userNow.id,
             type: 'DELETE_WATCHLIST',
             mediaId,
+          });
+          toast.info(`Removed ${displayTitle} from Checklist`, {
+            actionLabel: 'Undo',
+            onAction: undoRestore,
           });
           return;
         }
@@ -982,10 +1249,20 @@ export default function App() {
               type: 'DELETE_WATCHLIST',
               mediaId,
             });
+            toast.info(`Removed ${displayTitle} from Checklist`, {
+              actionLabel: 'Undo',
+              onAction: undoRestore,
+            });
           } else {
             setCloudError(error);
             setCloudWatchlist(previous);
+            toast.error('Could not update Checklist. Please try again.');
           }
+        } else {
+          toast.info(`Removed ${displayTitle} from Checklist`, {
+            actionLabel: 'Undo',
+            onAction: undoRestore,
+          });
         }
       } else {
         const optimisticEntry: WatchlistEntry = {
@@ -1004,6 +1281,7 @@ export default function App() {
             type: 'UPSERT_WATCHLIST',
             entry: optimisticEntry,
           });
+          toast.success(`Added ${displayTitle} to Checklist`);
           return;
         }
         const { item, error, migrationNeeded: mig } = await upsertWatchlistItem(
@@ -1019,31 +1297,40 @@ export default function App() {
               type: 'UPSERT_WATCHLIST',
               entry: optimisticEntry,
             });
+            toast.success(`Added ${displayTitle} to Checklist`);
           } else {
             setCloudError(error);
             setCloudWatchlist((prev) => prev.filter((i) => i.mediaId !== mediaId));
+            toast.error('Could not save to Checklist. Please try again.');
           }
-        } else if (item) {
-          setCloudWatchlist((prev) =>
-            prev.map((i) => (i.mediaId === mediaId ? item : i))
-          );
+        } else {
+          if (item) {
+            setCloudWatchlist((prev) =>
+              prev.map((i) => (i.mediaId === mediaId ? item : i))
+            );
+          }
+          toast.success(`Added ${displayTitle} to Checklist`);
         }
       }
     } finally {
       inFlightChecklistOps.current.delete(opKey);
     }
-  }, []);
+  }, [toast]);
 
   const handleToggleFavourite = useCallback(async (mediaId: string, mediaObj?: MediaItem) => {
     const {
       isAuthenticated: isAuthNow,
       authUser: userNow,
       cloudWatchlist: cloudNow,
+      activeWatchlist: activeNow,
       knownMediaById: mediaMapNow,
     } = runtimeStateRef.current;
     const snapshot = mediaObj || mediaMapNow.get(mediaId);
+    const displayTitle = snapshot?.title ? `"${snapshot.title}"` : 'Title';
 
     if (!isAuthNow || !userNow) {
+      const existingLocal = activeNow.find((item) => item.mediaId === mediaId);
+      const nextFav = existingLocal ? !existingLocal.isFavourite : true;
       setLocalWatchlist((prev) => {
         const existing = prev.find((item) => item.mediaId === mediaId);
         if (existing) {
@@ -1051,7 +1338,7 @@ export default function App() {
             item.mediaId === mediaId
               ? {
                   ...item,
-                  isFavourite: !item.isFavourite,
+                  isFavourite: nextFav,
                   mediaSnapshot: snapshot || item.mediaSnapshot,
                 }
               : item
@@ -1069,14 +1356,27 @@ export default function App() {
           ...prev,
         ];
       });
+      if (nextFav) {
+        toast.success(`Added ${displayTitle} to Favorites`);
+      } else {
+        toast.info(`Removed ${displayTitle} from Favorites`, {
+          actionLabel: 'Undo',
+          onAction: () => {
+            setLocalWatchlist((prev) =>
+              prev.map((i) => (i.mediaId === mediaId ? { ...i, isFavourite: true } : i))
+            );
+          },
+        });
+      }
       return;
     }
 
     const existing = cloudNow.find((item) => item.mediaId === mediaId);
+    const nextFav = existing ? !existing.isFavourite : true;
     const updatedEntry: WatchlistEntry = existing
       ? {
           ...existing,
-          isFavourite: !existing.isFavourite,
+          isFavourite: nextFav,
           mediaSnapshot: snapshot || existing.mediaSnapshot,
         }
       : {
@@ -1095,6 +1395,32 @@ export default function App() {
       return [updatedEntry, ...prev];
     });
 
+    const announceFav = () => {
+      if (nextFav) {
+        toast.success(`Added ${displayTitle} to Favorites`);
+      } else if (existing) {
+        toast.info(`Removed ${displayTitle} from Favorites`, {
+          actionLabel: 'Undo',
+          onAction: () => {
+            const restored: WatchlistEntry = { ...updatedEntry, isFavourite: true };
+            setCloudWatchlist((prev) =>
+              prev.map((i) => (i.mediaId === mediaId ? restored : i))
+            );
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              enqueueOfflineMutation({
+                dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+                userId: userNow.id,
+                type: 'UPSERT_WATCHLIST',
+                entry: restored,
+              });
+              return;
+            }
+            void upsertWatchlistItem(userNow.id, restored);
+          },
+        });
+      }
+    };
+
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueueOfflineMutation({
         dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
@@ -1102,6 +1428,7 @@ export default function App() {
         type: 'UPSERT_WATCHLIST',
         entry: updatedEntry,
       });
+      announceFav();
       return;
     }
 
@@ -1118,15 +1445,20 @@ export default function App() {
           type: 'UPSERT_WATCHLIST',
           entry: updatedEntry,
         });
+        announceFav();
       } else {
         setCloudError(error);
+        toast.error('Could not update Favorites. Please try again.');
       }
-    } else if (item) {
-      setCloudWatchlist((prev) =>
-        prev.map((i) => (i.mediaId === mediaId ? item : i))
-      );
+    } else {
+      if (item) {
+        setCloudWatchlist((prev) =>
+          prev.map((i) => (i.mediaId === mediaId ? item : i))
+        );
+      }
+      announceFav();
     }
-  }, []);
+  }, [toast]);
 
   const handleUpdateWatchlistDetails = useCallback(
     async (
@@ -1323,15 +1655,48 @@ export default function App() {
       isAuthenticated: isAuthNow,
       authUser: userNow,
       cloudWatchlist: cloudNow,
+      activeWatchlist: activeNow,
+      knownMediaById: mediaMapNow,
     } = runtimeStateRef.current;
+    const removedEntry = activeNow.find((item) => item.mediaId === mediaId);
+    const snapshot = removedEntry?.mediaSnapshot || mediaMapNow.get(mediaId);
+    const displayTitle = snapshot?.title ? `"${snapshot.title}"` : 'Title';
 
     if (!isAuthNow || !userNow) {
       setLocalWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
+      if (removedEntry) {
+        toast.info(`Removed ${displayTitle} from Checklist`, {
+          actionLabel: 'Undo',
+          onAction: () => {
+            setLocalWatchlist((prev) =>
+              prev.some((i) => i.mediaId === mediaId) ? prev : [removedEntry, ...prev]
+            );
+          },
+        });
+      }
       return;
     }
 
     const previous = [...cloudNow];
+    const removedCloud = cloudNow.find((item) => item.mediaId === mediaId);
     setCloudWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
+
+    const undoRestore = () => {
+      if (!removedCloud) return;
+      setCloudWatchlist((prev) =>
+        prev.some((i) => i.mediaId === mediaId) ? prev : [removedCloud, ...prev]
+      );
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        enqueueOfflineMutation({
+          dedupeKey: `${userNow.id}:watchlist:${mediaId}`,
+          userId: userNow.id,
+          type: 'UPSERT_WATCHLIST',
+          entry: removedCloud,
+        });
+        return;
+      }
+      void upsertWatchlistItem(userNow.id, removedCloud);
+    };
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueueOfflineMutation({
@@ -1340,6 +1705,12 @@ export default function App() {
         type: 'DELETE_WATCHLIST',
         mediaId,
       });
+      if (removedCloud) {
+        toast.info(`Removed ${displayTitle} from Checklist`, {
+          actionLabel: 'Undo',
+          onAction: undoRestore,
+        });
+      }
       return;
     }
 
@@ -1352,12 +1723,24 @@ export default function App() {
           type: 'DELETE_WATCHLIST',
           mediaId,
         });
+        if (removedCloud) {
+          toast.info(`Removed ${displayTitle} from Checklist`, {
+            actionLabel: 'Undo',
+            onAction: undoRestore,
+          });
+        }
       } else {
         setCloudError(error);
         setCloudWatchlist(previous);
+        toast.error('Could not remove from Checklist. Please try again.');
       }
+    } else if (removedCloud) {
+      toast.info(`Removed ${displayTitle} from Checklist`, {
+        actionLabel: 'Undo',
+        onAction: undoRestore,
+      });
     }
-  }, []);
+  }, [toast]);
 
   const handleUpdateStatus = useCallback(
     async (mediaId: string, status: WatchStatus, mediaObj?: MediaItem) => {
@@ -1800,6 +2183,9 @@ export default function App() {
   }, [scrollContentToTop]);
 
   const handleSelectMedia = useCallback((media: MediaItem) => {
+    const slug = getTitleDeepLinkSlug(media);
+    const isAlreadyOpen = Boolean(selectedMediaRef.current);
+    updateUrlTitleParam(slug, isAlreadyOpen ? 'replace' : 'push');
     setSelectedMedia(media);
   }, []);
 
@@ -1862,9 +2248,16 @@ export default function App() {
   const handleManualSync = useCallback(() => {
     const { authUser: userNow } = runtimeStateRef.current;
     if (userNow) {
-      void flushOfflineSyncQueue(userNow.id);
+      toast.info('Syncing offline changes…');
+      void flushOfflineSyncQueue(userNow.id)
+        .then(() => {
+          toast.success('Library synced');
+        })
+        .catch(() => {
+          toast.error('Sync failed. Will retry automatically.');
+        });
     }
-  }, []);
+  }, [toast]);
 
   const handleToggleNotifications = useCallback(() => {
     setNotificationsOpen((prev) => !prev);
@@ -1967,16 +2360,16 @@ export default function App() {
   }, [activeWatchlist, effectiveWatchHistory, knownMedia]);
 
   const viewFallback = (
-    <div className="py-24 flex flex-col items-center justify-center gap-3 text-[#6B7280]">
+    <div className="py-24 flex flex-col items-center justify-center gap-3 text-[#6B7280] dark:text-[#a1a1aa]">
       <Loader2 className="w-6 h-6 text-[#E11D2E] animate-spin" />
       <span className="text-xs font-medium">Loading view…</span>
     </div>
   );
 
-  // 1. While checking persisted Supabase session on launch, show branded light splash loader
+  // 1. While checking persisted Supabase session on launch, show branded splash loader
   if (isAuthInitializing) {
     return (
-      <div className="min-h-screen cm-light-canvas text-[#111827] flex flex-col items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
+      <div className="min-h-screen cm-light-canvas text-[#111827] dark:text-[#f4f4f5] flex flex-col items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
         <div className="flex flex-col items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-[#E11D2E] flex items-center justify-center text-white shadow-xl shadow-[#E11D2E]/25">
             <Film className="w-7 h-7 stroke-[2.2]" />
@@ -1985,7 +2378,7 @@ export default function App() {
             <div className="font-['Outfit'] text-2xl font-extrabold tracking-[0.06em] uppercase text-[#E11D2E]">
               CineMax
             </div>
-            <div className="flex items-center justify-center gap-2 text-xs text-[#6B7280]">
+            <div className="flex items-center justify-center gap-2 text-xs text-[#6B7280] dark:text-[#a1a1aa]">
               <Loader2 className="w-3.5 h-3.5 text-[#E11D2E] animate-spin" />
               <span>Restoring your session…</span>
             </div>
@@ -2070,8 +2463,8 @@ export default function App() {
   }
 
   return (
-    <div className="cm-min-h-dvh lg:h-dvh lg:overflow-hidden cm-light-canvas text-[#111827] font-['Plus_Jakarta_Sans'] overflow-x-clip lg:p-3 xl:p-4 pb-[calc(env(safe-area-inset-bottom,0px)+5.2rem)] lg:pb-3 xl:pb-4">
-      {/* Main Crisp White Rounded Application Shell */}
+    <div className="cm-min-h-dvh lg:h-dvh lg:overflow-hidden cm-light-canvas text-[#111827] dark:text-[#f4f4f5] font-['Plus_Jakarta_Sans'] overflow-x-clip lg:p-3 xl:p-4 pb-[calc(env(safe-area-inset-bottom,0px)+5.2rem)] lg:pb-3 xl:pb-4">
+      {/* Main Rounded Application Shell */}
       <div className="w-full max-w-[1520px] mx-auto cm-light-shell lg:rounded-[30px] overflow-x-clip lg:overflow-hidden flex flex-col lg:flex-row lg:p-4 lg:gap-4 min-h-dvh lg:min-h-0 lg:h-full lg:max-h-full">
         {/* Desktop Left White Vertical Sidebar (Branding, Primary Links, Tools, Continue Watching) */}
         <DesktopSidebar
@@ -2133,6 +2526,10 @@ export default function App() {
 
             {/* Main View Area */}
           <main className="flex-1 w-full px-3 min-[380px]:px-4 sm:px-6 pt-3 sm:pt-3.5">
+            <div
+              key={`${currentTab}-${currentTab === 'home' ? homeHubMode : ''}`}
+              className="cm-view-enter"
+            >
             {currentTab === 'home' && (
               <HomeView
                 initialItems={MEDIA_ITEMS}
@@ -2257,16 +2654,17 @@ export default function App() {
             />
           )}
         </Suspense>
+            </div>
       </main>
 
-          {/* Clean Light Footer */}
-          <footer className="border-t border-[#E5E7EB] mt-auto">
-            <div className="px-4 sm:px-6 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280]">
+          {/* Clean Editorial Footer */}
+          <footer className="border-t border-[#E5E7EB] dark:border-white/10 mt-auto">
+            <div className="px-4 sm:px-6 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280] dark:text-[#a1a1aa]">
               <div className="flex items-center gap-2 text-center sm:text-left">
                 <div className="w-5 h-5 rounded-md bg-[#E11D2E] text-white flex items-center justify-center shrink-0">
                   <Film className="w-3 h-3 stroke-[2.2]" />
                 </div>
-                <span className="font-['Outfit'] font-bold text-[#111827]">CineMax</span>
+                <span className="font-['Outfit'] font-bold text-[#111827] dark:text-[#f4f4f5]">CineMax</span>
                 <span>· Discovery, Checklist &amp; Journal</span>
               </div>
 
@@ -2276,7 +2674,7 @@ export default function App() {
                     navigateToTab('home', 'all');
                     scrollContentToTop(0);
                   }}
-                  className="py-1 hover:text-[#111827] transition-colors"
+                  className="py-1 hover:text-[#111827] dark:hover:text-white transition-colors"
                 >
                   Home
                 </button>
@@ -2285,7 +2683,7 @@ export default function App() {
                     navigateToTab('home', 'movies');
                     scrollContentToTop(0);
                   }}
-                  className="py-1 hover:text-[#111827] transition-colors"
+                  className="py-1 hover:text-[#111827] dark:hover:text-white transition-colors"
                 >
                   Movies
                 </button>
@@ -2294,7 +2692,7 @@ export default function App() {
                     navigateToTab('home', 'series');
                     scrollContentToTop(0);
                   }}
-                  className="py-1 hover:text-[#111827] transition-colors"
+                  className="py-1 hover:text-[#111827] dark:hover:text-white transition-colors"
                 >
                   TV Series
                 </button>
@@ -2303,7 +2701,7 @@ export default function App() {
                     navigateToTab('discover');
                     scrollContentToTop(0);
                   }}
-                  className="py-1 hover:text-[#111827] transition-colors"
+                  className="py-1 hover:text-[#111827] dark:hover:text-white transition-colors"
                 >
                   Explore
                 </button>
@@ -2312,7 +2710,7 @@ export default function App() {
                     navigateToTab('watchlist');
                     scrollContentToTop(0);
                   }}
-                  className="py-1 hover:text-[#111827] transition-colors"
+                  className="py-1 hover:text-[#111827] dark:hover:text-white transition-colors"
                 >
                   Favorites
                 </button>
@@ -2321,19 +2719,19 @@ export default function App() {
                     navigateToTab('estimator');
                     scrollContentToTop(0);
                   }}
-                  className="py-1 hover:text-[#111827] transition-colors"
+                  className="py-1 hover:text-[#111827] dark:hover:text-white transition-colors"
                 >
                   Size Tool
                 </button>
                 <button
                   onClick={() => setIsSurpriseOpen(true)}
-                  className="py-1 text-[#E11D2E] font-semibold hover:text-[#C81525] transition-colors"
+                  className="py-1 text-[#E11D2E] font-semibold hover:text-[#C81525] dark:hover:text-[#ff6b6b] transition-colors"
                 >
                   Surprise Me
                 </button>
               </div>
 
-              <div className="text-[#9CA3AF] font-mono text-[11px] tabular-nums">
+              <div className="text-[#9CA3AF] dark:text-[#71717a] font-mono text-[11px] tabular-nums">
                 © {new Date().getFullYear()} CineMax. All rights reserved.
               </div>
             </div>
@@ -2349,7 +2747,7 @@ export default function App() {
             <DetailModal
               key={`detail-${selectedMedia.id}`}
               media={selectedMedia}
-              onClose={() => setSelectedMedia(null)}
+              onClose={handleCloseDetailModal}
               isInWatchlist={isInWatchlist(selectedMedia.id)}
               isFavourite={Boolean(selectedWatchlistEntry?.isFavourite)}
               watchlistStatus={selectedWatchlistEntry?.status}
@@ -2373,7 +2771,7 @@ export default function App() {
               onSelectSimilar={handleSelectMedia}
               onRegisterMedia={handleRegisterMedia}
               onOpenEstimator={(media, seasonNum) => {
-                setSelectedMedia(null);
+                handleCloseDetailModal();
                 setEstimatorInitialMedia(media);
                 setEstimatorInitialSeason(seasonNum);
                 setCurrentTab('estimator');
@@ -2437,6 +2835,11 @@ export default function App() {
                 handleSelectMedia(media);
               }}
               onRegisterMedia={handleRegisterMedia}
+              onOpenSurprise={handleOpenSurprise}
+              onOpenFavorites={() => {
+                navigateToTab('watchlist');
+                scrollContentToTop(0);
+              }}
             />
           )}
         </AnimatePresence>
@@ -2538,6 +2941,18 @@ export default function App() {
                     }
                     return Array.from(byKey.values());
                   });
+                }
+                const importedCount = Math.max(
+                  savedWatchlistEntries.length,
+                  savedHistoryEntries.length,
+                  newlyDiscoveredMedia.length
+                );
+                if (importedCount > 0) {
+                  toast.success(
+                    `Imported ${importedCount} ${importedCount === 1 ? 'title' : 'titles'} to your library`
+                  );
+                } else {
+                  toast.success('Import completed');
                 }
               }}
               onNavigateTab={(tab) => navigateToTab(tab)}

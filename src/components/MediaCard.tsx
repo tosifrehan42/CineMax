@@ -130,7 +130,7 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
 
   const getButtonAppearance = () => {
     if (!isInWatchlist) {
-      return 'bg-white/92 text-[#111827] border-[#E5E7EB] hover:bg-white hover:border-[#E11D2E] hover:text-[#E11D2E] shadow-sm';
+      return 'bg-white/92 dark:bg-[#14161e]/90 text-[#111827] dark:text-[#f4f4f5] border-[#E5E7EB] dark:border-white/20 hover:bg-white dark:hover:bg-[#1f222d] hover:border-[#E11D2E] hover:text-[#E11D2E] dark:hover:text-[#ff6b6b] shadow-sm';
     }
     switch (watchlistStatus) {
       case 'completed':
@@ -172,9 +172,9 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
       }}
     >
       {/* Portrait 2:3 Poster Surface */}
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_8px_20px_-14px_rgba(17,24,39,0.28)] group-hover:shadow-[0_14px_30px_-14px_rgba(17,24,39,0.34)] transition-shadow">
+      <div className="cm-card-glow relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-[#E5E7EB] dark:border-white/10 bg-white dark:bg-[#161820] shadow-[0_8px_20px_-14px_rgba(17,24,39,0.28)] dark:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7)]">
         {rankBadge && (
-          <div className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-white/95 border border-[#E5E7EB] flex items-center justify-center text-[11px] font-mono font-bold text-[#E11D2E] shadow-sm">
+          <div className="absolute top-2 left-2 z-20 px-2 py-0.5 rounded-full bg-white/95 dark:bg-[#14161e]/92 border border-[#E5E7EB] dark:border-white/15 flex items-center justify-center text-[11px] font-mono font-bold text-[#E11D2E] dark:text-[#ff6b6b] shadow-sm">
             #{rankBadge}
           </div>
         )}
@@ -197,19 +197,24 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
                 : 'Add to Checklist'
             }
           >
-            {isInWatchlist ? (
-              renderStatusIcon(watchlistStatus, 'w-3.5 h-3.5')
-            ) : (
-              <Bookmark className="w-3.5 h-3.5" />
-            )}
+            <span
+              key={isInWatchlist ? `in-${watchlistStatus}` : 'out'}
+              className={`inline-flex items-center justify-center ${isInWatchlist ? 'cm-tactile-pop' : ''}`}
+            >
+              {isInWatchlist ? (
+                renderStatusIcon(watchlistStatus, 'w-3.5 h-3.5')
+              ) : (
+                <Bookmark className="w-3.5 h-3.5" />
+              )}
+            </span>
           </button>
 
           {menuOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="absolute right-0 mt-1.5 w-44 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-[#E5E7EB] shadow-xl p-1.5 z-40 origin-top-right"
+              className="cm-popover-enter absolute right-0 mt-1.5 w-44 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#1a1c25] border border-[#E5E7EB] dark:border-white/12 shadow-xl p-1.5 z-40 origin-top-right"
             >
-              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] border-b border-[#F3F4F6] mb-1">
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#a1a1aa] border-b border-[#F3F4F6] dark:border-white/10 mb-1">
                 Checklist Status
               </div>
               {WATCH_STATUS_ORDER.map((st) => {
@@ -221,8 +226,8 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
                     onClick={(e) => handleSelectStatus(e, st)}
                     className={`w-full flex items-center justify-between px-2.5 py-2 sm:py-1.5 rounded-xl text-xs transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-[#E11D2E]/10 text-[#E11D2E] font-semibold'
-                        : 'text-[#374151] hover:bg-[#F3F4F6] hover:text-[#111827]'
+                        ? 'bg-[#E11D2E]/10 dark:bg-[#E11D2E]/20 text-[#E11D2E] dark:text-[#ff8787] font-semibold'
+                        : 'text-[#374151] dark:text-[#d4d4d8] hover:bg-[#F3F4F6] dark:hover:bg-white/[0.08] hover:text-[#111827] dark:hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-2">
@@ -235,11 +240,11 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
               })}
 
               {isInWatchlist && (
-                <div className="mt-1 pt-1 border-t border-[#F3F4F6]">
+                <div className="mt-1 pt-1 border-t border-[#F3F4F6] dark:border-white/10">
                   <button
                     type="button"
                     onClick={handleRemove}
-                    className="w-full flex items-center gap-2 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs text-rose-600 hover:bg-rose-50 transition-colors whitespace-nowrap"
+                    className="w-full flex items-center gap-2 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors whitespace-nowrap"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Remove</span>
@@ -251,7 +256,7 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
         </div>
 
         {/* Poster Artwork */}
-        <MediaPoster media={media} aspect="poster" className="w-full h-full border-0 rounded-none" />
+        <MediaPoster media={media} aspect="poster" hoverZoom className="w-full h-full border-0 rounded-none" />
 
         {/* Progress Bar for TV Shows or Watching Status */}
         {(tvProgressPct > 0 || watchlistStatus === 'watching') && (
@@ -264,8 +269,8 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
         )}
 
         {/* Desktop Hover Quick-Action Overlay */}
-        <div className="hidden md:flex absolute inset-0 z-10 bg-gradient-to-t from-[#0D0F12]/90 via-[#0D0F12]/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex-col justify-end p-2.5 pointer-events-none">
-          <div className="flex items-center gap-1.5 pointer-events-auto">
+        <div className="hidden md:flex absolute inset-0 z-10 bg-gradient-to-t from-[#0D0F12]/90 via-[#0D0F12]/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 ease-out flex-col justify-end p-2.5 pointer-events-none">
+          <div className="flex items-center gap-1.5 pointer-events-auto translate-y-1.5 scale-95 group-hover:translate-y-0 group-hover:scale-100 transition-[transform,opacity] duration-200 ease-out">
             {onPlayTrailer && (
               <button
                 type="button"
@@ -298,28 +303,28 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
         </div>
       </div>
 
-      {/* Unboxed Clean Light Card Metadata */}
+      {/* Unboxed Clean Card Metadata */}
       <div className="mt-2.5 px-0.5">
         <h3
-          className={`font-semibold text-[#111827] tracking-tight group-hover:text-[#E11D2E] transition-colors line-clamp-1 ${
+          className={`font-semibold text-[#111827] dark:text-[#f4f4f5] tracking-tight group-hover:text-[#E11D2E] dark:group-hover:text-[#ff6b6b] transition-colors line-clamp-1 ${
             compact ? 'text-xs sm:text-sm' : 'text-sm'
           }`}
         >
           {media.title}
         </h3>
 
-        <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-[#6B7280]">
+        <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[11px] text-[#6B7280] dark:text-[#a1a1aa]">
           <div className="flex items-center gap-1 truncate">
-            <span className="tabular-nums font-medium text-[#4B5563]">
+            <span className="tabular-nums font-medium text-[#4B5563] dark:text-[#d4d4d8]">
               {media.year > 0 ? media.year : 'TBA'}
             </span>
-            <span aria-hidden="true" className="text-[#D1D5DB]">
+            <span aria-hidden="true" className="text-[#D1D5DB] dark:text-white/25">
               ·
             </span>
             <span className="truncate">{durationOrSeasonText}</span>
           </div>
 
-          <div className="flex items-center gap-0.5 text-[#111827] font-mono font-semibold shrink-0">
+          <div className="flex items-center gap-0.5 text-[#111827] dark:text-[#f4f4f5] font-mono font-semibold shrink-0">
             <Star className="w-2.5 h-2.5 fill-[#E11D2E] text-[#E11D2E]" />
             <span className="tabular-nums text-[11px]">
               {media.rating > 0 ? media.rating.toFixed(1) : 'NR'}

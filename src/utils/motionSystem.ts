@@ -9,17 +9,17 @@ import type { Transition, Variants } from 'motion/react';
  *   using compositor-only opacity and transform properties.
  */
 
-export const CINEMATIC_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+export const CINEMATIC_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export const CINEMATIC_SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export const CINEMATIC_EXIT_EASE: [number, number, number, number] = [0.4, 0, 1, 1];
 
 export const MOTION_DURATIONS = {
-  micro: 0.14,
+  micro: 0.16,
   fast: 0.18,
-  normal: 0.26,
-  medium: 0.26,
+  normal: 0.24,
+  medium: 0.24,
   slow: 0.36,
-  hero: 0.32,
+  hero: 0.55,
 } as const;
 
 export const SPRING_TACTILE: Transition = {
@@ -143,26 +143,40 @@ export const modalBackdropVariants: Variants = {
 };
 
 export const modalPanelVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.98, y: 8 },
-  initial: { opacity: 0, scale: 0.98, y: 8 },
+  hidden: { opacity: 0, scale: 0.98, y: 10 },
+  initial: { opacity: 0, scale: 0.98, y: 10 },
   visible: {
     opacity: 1,
     scale: 1,
     y: 0,
-    transition: { duration: 0.22, ease: CINEMATIC_EASE },
+    transition: { duration: MOTION_DURATIONS.normal, ease: CINEMATIC_EASE },
   },
   animate: {
     opacity: 1,
     scale: 1,
     y: 0,
-    transition: { duration: 0.22, ease: CINEMATIC_EASE },
+    transition: { duration: MOTION_DURATIONS.normal, ease: CINEMATIC_EASE },
   },
   exit: {
     opacity: 0,
     scale: 0.985,
     y: 6,
-    transition: { duration: 0.14, ease: CINEMATIC_EXIT_EASE },
+    transition: { duration: MOTION_DURATIONS.micro, ease: CINEMATIC_EXIT_EASE },
   },
+};
+
+export const heroContentVariants: Variants = {
+  initial: { opacity: 0, y: 8 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.28, ease: CINEMATIC_EASE },
+  },
+};
+
+export const TACTILE_POP_TRANSITION: Transition = {
+  duration: 0.24,
+  ease: CINEMATIC_EASE,
 };
 
 export const popoverMenuVariants: Variants = {

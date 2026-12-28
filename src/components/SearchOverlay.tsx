@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion } from 'motion/react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { MediaItem } from '../types';
 import { MediaPoster } from './MediaPoster';
 import {
@@ -9,19 +9,18 @@ import {
   normalizeForSearch,
 } from '../services/mediaApi';
 import { dedupeMediaItems } from '../utils/mediaIntegrity';
-import {
-  mobileModalOpacityVariants,
-  modalBackdropVariants,
-  modalPanelVariants,
-  reducedMotionVariants,
-  useCinematicMotion,
-} from '../utils/motionSystem';
+import { useCinematicMotion } from '../utils/motionSystem';
+import { SearchResultsSkeleton } from './ui/Skeletons';
+import { EmptyState } from './ui/EmptyState';
 import {
   Search,
   X,
   Star,
   Film,
-  ArrowRight,
+  Tv,
+  Dice5,
+  Heart,
+  ChevronRight,
   Loader2,
   Plus,
   AlertCircle,
@@ -34,7 +33,53 @@ interface SearchOverlayProps {
   items: MediaItem[];
   onSelectMedia: (media: MediaItem) => void;
   onRegisterMedia?: (items: MediaItem[]) => void;
+  onOpenSurprise?: () => void;
+  onOpenFavorites?: () => void;
 }
+
+interface SpotlightShortcut {
+  id: 'movies' | 'series' | 'surprise' | 'favorites';
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  onClick: () => void;
+}
+
+const isFinePointerDevice = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+const SpotlightPlaceholder: React.FC<{
+  text: string;
+  reducedMotion: boolean;
+}> = ({ text, reducedMotion }) => (
+  <div className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center overflow-hidden">
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span
+        key={text}
+        initial={
+          reducedMotion
+            ? { opacity: 0 }
+            : { opacity: 0, y: 10, filter: 'blur(5px)' }
+        }
+        animate={
+          reducedMotion
+            ? { opacity: 1 }
+            : { opacity: 1, y: 0, filter: 'blur(0px)' }
+        }
+        exit={
+          reducedMotion
+            ? { opacity: 0 }
+            : { opacity: 0, y: -10, filter: 'blur(5px)' }
+        }
+        transition={{ duration: reducedMotion ? 0.1 : 0.2, ease: 'easeOut' }}
+        className="block truncate text-lg sm:text-2xl font-normal tracking-tight text-[#71717A] dark:text-[#a1a1aa] select-none"
+      >
+        {text}
+      </motion.span>
+    </AnimatePresence>
+  </div>
+);
 
 export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   isOpen,
@@ -42,10 +87,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   items,
   onSelectMedia,
   onRegisterMedia,
+  onOpenSurprise,
+  onOpenFavorites,
 }) => {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'movie' | 'tv'>('all');
+  const [hasActivatedFilter, setHasActivatedFilter] = useState(false);
   const [results, setResults] = useState<MediaItem[]>(items);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -58,16 +106,23 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [searchWarning, setSearchWarning] = useState<string | null>(null);
   const [isClosing, setIsClosing] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [isBarHovered, setIsBarHovered] = useState(false);
+  const [hoveredShortcutLabel, setHoveredShortcutLabel] = useState<string | null>(null);
+  const [hoveredResultTitle, setHoveredResultTitle] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
   const hasSelectedRef = useRef(false);
-  const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
+  const { prefersReducedMotion, canHoverDesktop } = useCinematicMotion();
 
   useEffect(() => {
     if (isOpen) {
       hasSelectedRef.current = false;
       setIsClosing(false);
+      setIsBarHovered(false);
+      setHoveredShortcutLabel(null);
+      setHoveredResultTitle(null);
       const timer = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
       return () => clearTimeout(timer);
     } else {
@@ -75,11 +130,17 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       setIsClosing(false);
       setQuery('');
       setDebouncedQuery('');
+      setTypeFilter('all');
+      setHasActivatedFilter(false);
       setError(null);
       setSearchWarning(null);
       setIsSmartMatching(false);
       setSmartResolution(null);
       setSmartMatched(false);
+      setIsBarHovered(false);
+      setHoveredShortcutLabel(null);
+      setHoveredResultTitle(null);
+      setActiveIndex(-1);
     }
   }, [isOpen]);
 
@@ -203,15 +264,16 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     }
   };
 
-  const [activeIndex, setActiveIndex] = useState<number>(-1);
-
   useEffect(() => {
     setActiveIndex(-1);
+    setHoveredResultTitle(null);
   }, [results]);
 
   const handleClose = useCallback(() => {
     if (isClosing) return;
     setIsClosing(true);
+    setIsBarHovered(false);
+    setHoveredShortcutLabel(null);
     inputRef.current?.blur();
     onClose();
   }, [isClosing, onClose]);
@@ -221,12 +283,67 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       if (hasSelectedRef.current) return;
       hasSelectedRef.current = true;
       setIsClosing(true);
+      setIsBarHovered(false);
+      setHoveredShortcutLabel(null);
       inputRef.current?.blur();
       onSelectMedia(item);
       onClose();
     },
     [onSelectMedia, onClose]
   );
+
+  const shortcuts = useMemo<SpotlightShortcut[]>(
+    () => [
+      {
+        id: 'movies',
+        label: 'Movies',
+        icon: Film,
+        onClick: () => {
+          setTypeFilter('movie');
+          setHasActivatedFilter(true);
+          setIsBarHovered(false);
+          setHoveredShortcutLabel(null);
+          inputRef.current?.focus({ preventScroll: true });
+        },
+      },
+      {
+        id: 'series',
+        label: 'TV Series',
+        icon: Tv,
+        onClick: () => {
+          setTypeFilter('tv');
+          setHasActivatedFilter(true);
+          setIsBarHovered(false);
+          setHoveredShortcutLabel(null);
+          inputRef.current?.focus({ preventScroll: true });
+        },
+      },
+      {
+        id: 'surprise',
+        label: 'Surprise Me',
+        icon: Dice5,
+        onClick: () => {
+          handleClose();
+          onOpenSurprise?.();
+        },
+      },
+      {
+        id: 'favorites',
+        label: 'Favorites',
+        icon: Heart,
+        onClick: () => {
+          handleClose();
+          onOpenFavorites?.();
+        },
+      },
+    ],
+    [handleClose, onOpenSurprise, onOpenFavorites]
+  );
+
+  const showTray = query.trim().length > 0 || hasActivatedFilter;
+  const allowDesktopHover = canHoverDesktop;
+  const showShortcutBubbles =
+    allowDesktopHover && isBarHovered && !showTray && !isClosing && isOpen;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -235,20 +352,26 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         handleClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
+        if (!showTray) {
+          setHasActivatedFilter(true);
+        }
         setActiveIndex((prev) => (results.length > 0 ? (prev + 1) % results.length : -1));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        if (!showTray) {
+          setHasActivatedFilter(true);
+        }
         setActiveIndex((prev) =>
           results.length > 0 ? (prev <= 0 ? results.length - 1 : prev - 1) : -1
         );
-      } else if (e.key === 'Enter' && activeIndex >= 0 && results[activeIndex]) {
+      } else if (e.key === 'Enter' && showTray && activeIndex >= 0 && results[activeIndex]) {
         e.preventDefault();
         handleSelectItem(results[activeIndex]);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleClose, handleSelectItem, results, activeIndex]);
+  }, [isOpen, handleClose, handleSelectItem, results, activeIndex, showTray]);
 
   if (!isOpen) return null;
 
@@ -258,313 +381,557 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     ? normalizeForSearch(smartResolution.normalizedTitle)
     : '';
 
+  const placeholderText =
+    hoveredShortcutLabel ||
+    (hasActivatedFilter && typeFilter === 'movie'
+      ? 'Search movies...'
+      : hasActivatedFilter && typeFilter === 'tv'
+      ? 'Search TV series...'
+      : 'Search CineMax...');
+
+  const applyLiquidFilter =
+    !prefersReducedMotion && allowDesktopHover && !showTray && showShortcutBubbles;
+
+  const showLoadMore = page < totalPages;
+
   return (
     <motion.div
-      variants={prefersReducedMotion ? reducedMotionVariants : modalBackdropVariants}
-      initial="hidden"
-      animate="visible"
-      exit="exit"
-      className={`fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-start justify-center pt-[calc(var(--cm-safe-top)+0.5rem)] sm:pt-24 px-2 sm:px-4 pb-2 ${
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: prefersReducedMotion ? 0.08 : 0.2, ease: 'easeOut' }}
+      onClick={handleClose}
+      className={`fixed inset-0 z-50 overflow-y-auto bg-black/25 dark:bg-black/60 backdrop-blur-sm flex items-start justify-center lg:items-center lg:justify-center pt-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+0.75rem)] px-3 pb-4 lg:pt-0 lg:px-6 ${
         isClosing || !isOpen ? 'pointer-events-none' : ''
       }`}
     >
-      <div className="fixed inset-0" onClick={handleClose} />
-
-      <motion.div
-        variants={
-          prefersReducedMotion
-            ? reducedMotionVariants
-            : isMobileViewport
-            ? mobileModalOpacityVariants
-            : modalPanelVariants
-        }
-        initial="hidden"
-        animate="visible"
-        exit="exit"
-        className="relative z-10 w-full max-w-2xl cm-glass-panel rounded-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-var(--cm-safe-top)-1rem)] sm:max-h-[80vh]"
+      {/* Hidden 0x0 SVG Liquid Blob Filter (Desktop Spotlight bar + shortcut bubbles only) */}
+      <svg
+        width="0"
+        height="0"
+        className="absolute pointer-events-none"
+        aria-hidden="true"
+        focusable="false"
       >
-        {/* Search Bar Input */}
-        <div
-          className="group/search flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 sm:py-4 border-b border-[#E5E7EB] focus-within:border-[#E11D2E]/45 focus-within:shadow-[inset_0_-1px_0_rgba(225,29,46,0.3)] cm-glass-subbar transition-colors duration-200"
-        >
-          {showBusy ? (
-            <Loader2 className="w-5 h-5 text-[#E11D2E] animate-spin shrink-0" />
-          ) : (
-            <Search
-              className="w-5 h-5 shrink-0 text-[#E11D2E] group-focus-within/search:text-[#C81827] group-focus-within/search:scale-105 transition-transform duration-200"
+        <defs>
+          <filter id="cm-spotlight-blob">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur" />
+            <feColorMatrix
+              in="blur"
+              mode="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -9"
+              result="blob"
             />
-          )}
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search movies, series, cast..."
-            className="w-full min-h-[38px] bg-transparent text-[#111827] placeholder:text-[#6B7280] text-sm focus:outline-none min-w-0"
-          />
-          {isSmartMatching && (
-            <span className="hidden min-[380px]:inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#E11D2E]/11 border border-[#E11D2E]/30 text-[10px] sm:text-[11px] font-medium text-[#C81827] whitespace-nowrap shrink-0">
-              <Loader2 className="w-3 h-3 animate-spin text-[#E11D2E] shrink-0" />
-              <span className="hidden sm:inline">TMDB</span>
-              <span>Smart Match</span>
-            </span>
-          )}
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setDebouncedQuery('');
-                setSmartResolution(null);
-                setSmartMatched(false);
-                inputRef.current?.focus();
-              }}
-              aria-label="Clear search query"
-              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-1.5 text-[#374151] hover:text-[#111827] rounded-lg active:scale-90 transition-transform flex items-center justify-center shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close search"
-            className="sm:hidden min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-[#E11D2E] hover:text-[#C81827] rounded-lg cm-glass-control flex items-center justify-center shrink-0"
-          >
-            Done
-          </button>
-          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono text-[#374151] cm-glass-control rounded">
-            ESC
-          </kbd>
-        </div>
+            <feBlend in="SourceGraphic" in2="blob" />
+          </filter>
+        </defs>
+      </svg>
 
-        {/* Filter Tabs */}
-        <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 bg-[#F3F4F6] border-b border-[#E5E7EB] text-xs">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <span className="hidden min-[380px]:inline text-[#6B7280] font-medium mr-0.5">
-              Filter:
-            </span>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('all')}
-              className={`min-h-[32px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap active:scale-[0.97] ${
-                typeFilter === 'all'
-                  ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
-                  : 'cm-glass-control text-[#374151] hover:text-[#111827]'
-              }`}
+      {/* Spotlight Container */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key="spotlight-shell"
+          onClick={(e) => e.stopPropagation()}
+          onMouseEnter={() => {
+            if (isFinePointerDevice()) {
+              setIsBarHovered(true);
+            }
+          }}
+          onMouseLeave={() => {
+            if (isFinePointerDevice()) {
+              setIsBarHovered(false);
+              setHoveredShortcutLabel(null);
+              setHoveredResultTitle(null);
+            }
+          }}
+          initial={
+            prefersReducedMotion
+              ? { opacity: 0 }
+              : { opacity: 0, filter: 'blur(20px)', scaleX: 1.3, scaleY: 1.1, y: -10 }
+          }
+          animate={
+            prefersReducedMotion
+              ? { opacity: 1 }
+              : { opacity: 1, filter: 'blur(0px)', scaleX: 1, scaleY: 1, y: 0 }
+          }
+          exit={
+            prefersReducedMotion
+              ? { opacity: 0 }
+              : { opacity: 0, filter: 'blur(20px)', scaleX: 1.3, scaleY: 1.1, y: 10 }
+          }
+          transition={
+            prefersReducedMotion
+              ? { duration: 0.1 }
+              : { type: 'spring', stiffness: 550, damping: 50 }
+          }
+          className="relative z-10 w-full max-w-2xl flex flex-col items-stretch"
+        >
+          {/* Top Row: Liquid-filtered Spotlight Input Pill + Emerging Desktop Shortcut Bubbles */}
+          <div className="relative flex items-center gap-0 lg:gap-4">
+            {/* Filtered Wrapper strictly around the desktop pill bar + detached circles */}
+            <div
+              className="relative flex flex-1 items-center min-w-0 lg:gap-4"
+              style={
+                applyLiquidFilter
+                  ? { filter: 'url(#cm-spotlight-blob)' }
+                  : undefined
+              }
             >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('movie')}
-              className={`min-h-[32px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap active:scale-[0.97] ${
-                typeFilter === 'movie'
-                  ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
-                  : 'cm-glass-control text-[#374151] hover:text-[#111827]'
-              }`}
-            >
-              Movies
-            </button>
-            <button
-              type="button"
-              onClick={() => setTypeFilter('tv')}
-              className={`min-h-[32px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap active:scale-[0.97] ${
-                typeFilter === 'tv'
-                  ? 'bg-[#E11D2E] text-black font-semibold shadow-sm'
-                  : 'cm-glass-control text-[#374151] hover:text-[#111827]'
-              }`}
-            >
-              TV Series
-            </button>
-          </div>
-          <span className="text-[#6B7280] font-mono text-[11px] tabular-nums shrink-0">
-            {totalResults} matches
-          </span>
-        </div>
-
-        {/* Subtle TMDB Smart Match Canonical Title Banner */}
-        {!isSmartMatching &&
-          debouncedQuery &&
-          smartMatched &&
-          smartResolution &&
-          results.length > 0 && (
-            <div className="px-3.5 sm:px-5 py-2 bg-[#E11D2E]/[0.08] border-b border-[#E11D2E]/20 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-[#E11D2E] shrink-0" />
-                <span className="text-[#374151] truncate">
-                  {smartResolution.isAmbiguous ? (
-                    <>
-                      Multiple editions for{' '}
-                      <strong className="text-[#111827] font-semibold">
-                        {smartResolution.normalizedTitle}
-                      </strong>
-                    </>
-                  ) : (
-                    <>
-                      Smart Match:{' '}
-                      <strong className="text-[#C81827] font-semibold">
-                        {smartResolution.normalizedTitle}
-                      </strong>
-                    </>
-                  )}
-                </span>
-              </div>
-              <span className="hidden sm:inline-block text-[10px] font-mono text-[#C81827]/90 px-2 py-0.5 rounded bg-[#E11D2E]/11 border border-[#E11D2E]/25 shrink-0">
-                TMDB Smart Match
-              </span>
-            </div>
-          )}
-
-        {/* API Error Banner */}
-        {error && (
-          <div className="mx-3 mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-red-200">
-              <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
-              <span>{error}</span>
-            </div>
-            <button
-              onClick={() => executeSearch(undefined, true)}
-              className="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-semibold shrink-0"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* Fallback Search Warning Banner (Missing or invalid VITE_TMDB_API_KEY) */}
-        {!error && searchWarning && debouncedQuery && (
-          <div className="mx-3 mt-3 p-3 rounded-xl bg-[#E11D2E]/8 border border-[#E11D2E]/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-[#C81827]">
-              <AlertCircle className="w-4 h-4 text-[#E11D2E] shrink-0" />
-              <span>{searchWarning}</span>
-            </div>
-            <button
-              onClick={() => executeSearch(undefined, true)}
-              className="px-2.5 py-1 rounded-lg bg-[#E11D2E]/15 hover:bg-[#E11D2E]/23 text-[#C81827] text-xs font-semibold shrink-0"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* Results List */}
-        <div className="overflow-y-auto divide-y divide-[#E5E7EB] p-1.5 sm:p-2 overscroll-contain">
-          {results.length === 0 && !showBusy && !isSmartMatching ? (
-            <div className="py-10 sm:py-12 text-center text-[#6B7280]">
-              <Film className="w-10 h-10 mx-auto stroke-1 opacity-40 mb-2" />
-              <p className="text-sm font-medium text-[#6B7280]">No matching titles found</p>
-              <p className="text-xs text-[#6B7280] mt-1">Try another keyword, actor, or genre</p>
-            </div>
-          ) : (
-            <>
-              {results.map((item, idx) => {
-                const isCanonicalSmartMatch =
-                  Boolean(debouncedQuery) &&
-                  smartMatched &&
-                  Boolean(normSmartCanonical) &&
-                  !smartResolution?.isAmbiguous &&
-                  normalizeForSearch(item.title) === normSmartCanonical &&
-                  idx === 0;
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onMouseEnter={() => {
-                      if (
-                        typeof window !== 'undefined' &&
-                        window.matchMedia('(hover: hover) and (pointer: fine)').matches
-                      ) {
-                        setActiveIndex(idx);
-                      }
-                    }}
-                    onClick={() => handleSelectItem(item)}
-                    className={`group w-full text-left flex items-center justify-between p-2.5 sm:p-3 rounded-xl cursor-pointer transition-colors ${
-                      activeIndex === idx ? 'bg-[#ECEEF2]' : 'hover:bg-[#F3F4F6]'
-                    }`}
+              {/* Main Morphing Spotlight Pill */}
+              <motion.div
+                layout={!prefersReducedMotion}
+                layoutId={prefersReducedMotion ? undefined : 'search-input-container'}
+                transition={{ duration: 0.5, type: 'spring', bounce: 0.2 }}
+                style={{ borderRadius: '30px' }}
+                className="relative z-10 w-full min-w-0 flex-1 bg-white/95 dark:bg-[#1a1c25]/95 backdrop-blur-xl border border-[#18181B]/10 dark:border-white/12 shadow-[0_24px_60px_-18px_rgba(15,23,42,0.28),0_4px_16px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.85),0_4px_20px_-4px_rgba(0,0,0,0.5)] overflow-hidden"
+              >
+                {/* Top 64px Input Bar */}
+                <div className="group/search flex items-center gap-3 px-5 h-16">
+                  <motion.div
+                    layout={!prefersReducedMotion}
+                    layoutId={prefersReducedMotion ? undefined : 'search-icon'}
+                    className="shrink-0 flex items-center justify-center"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-16 sm:w-12 sm:h-16 rounded overflow-hidden shrink-0 border border-[#E5E7EB]">
-                        <MediaPoster media={item} aspect="poster" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                          <h4
-                            className={`text-xs sm:text-sm font-semibold transition-colors truncate ${
-                              activeIndex === idx
-                                ? 'text-[#E11D2E]'
-                                : 'text-[#111827] group-hover:text-[#E11D2E]'
-                            }`}
-                          >
-                            {item.title}
-                          </h4>
-                          {isCanonicalSmartMatch && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#E11D2E]/11 border border-[#E11D2E]/30 text-[10px] font-medium text-[#C81827] shrink-0">
-                              <Sparkles className="w-2.5 h-2.5 text-[#E11D2E]" />
-                              <span>Best Match</span>
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#6B7280] mt-0.5">
-                          <span className="tabular-nums">{item.year > 0 ? item.year : 'TBA'}</span>
-                          <span aria-hidden="true" className="text-[#4B5563]">·</span>
-                          <span>{item.type === 'movie' ? 'Movie' : 'Series'}</span>
-                          {item.genres.length > 0 && (
-                            <>
-                              <span aria-hidden="true" className="text-[#4B5563]">·</span>
-                              <span className="truncate">{item.genres.slice(0, 2).join(', ')}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                    {showBusy && showTray ? (
+                      <Loader2
+                        className="w-6 h-6 text-[#DC2626] animate-spin"
+                        strokeWidth={1.75}
+                      />
+                    ) : (
+                      <Search
+                        className="w-6 h-6 text-[#71717A] dark:text-[#a1a1aa] group-focus-within/search:text-[#DC2626] transition-colors duration-200"
+                        strokeWidth={1.5}
+                      />
+                    )}
+                  </motion.div>
 
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2.5 sm:ml-4">
-                      <div className="flex items-center gap-1 text-[#E11D2E] font-mono text-xs">
-                        <Star className="w-3.5 h-3.5 fill-[#E11D2E]" />
-                        <span className="tabular-nums">
-                          {item.rating > 0 ? item.rating.toFixed(1) : 'NR'}
+                  <div className="relative flex-1 min-w-0 h-full flex items-center">
+                    {!query && (
+                      <SpotlightPlaceholder
+                        text={placeholderText}
+                        reducedMotion={prefersReducedMotion}
+                      />
+                    )}
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        if (hoveredShortcutLabel) setHoveredShortcutLabel(null);
+                      }}
+                      aria-label="Search CineMax movies and TV series"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="relative z-10 w-full h-full bg-transparent text-[#18181B] dark:text-[#f4f4f5] text-lg sm:text-2xl font-normal tracking-tight focus:outline-none min-w-0"
+                    />
+                  </div>
+
+                  {/* Subtle Desktop Result Hover Echo when query is non-empty */}
+                  {allowDesktopHover && query && hoveredResultTitle && (
+                    <span className="hidden lg:inline-block max-w-[170px] truncate text-xs font-medium text-[#71717A] dark:text-[#a1a1aa] pl-2 border-l border-black/10 dark:border-white/12 shrink-0">
+                      {hoveredResultTitle}
+                    </span>
+                  )}
+
+                  {isSmartMatching && showTray && (
+                    <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DC2626]/10 border border-[#DC2626]/25 text-[11px] font-medium text-[#DC2626] whitespace-nowrap shrink-0">
+                      <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                      <span>Smart Match</span>
+                    </span>
+                  )}
+
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery('');
+                        setDebouncedQuery('');
+                        setSmartResolution(null);
+                        setSmartMatched(false);
+                        setHoveredResultTitle(null);
+                        inputRef.current?.focus({ preventScroll: true });
+                      }}
+                      aria-label="Clear search query"
+                      className="min-w-[38px] min-h-[38px] p-1.5 text-[#71717A] dark:text-[#a1a1aa] hover:text-[#18181B] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-full active:scale-90 transition-all flex items-center justify-center shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    aria-label="Close search"
+                    className="sm:hidden min-w-[44px] min-h-[36px] px-2.5 text-xs font-semibold text-[#DC2626] dark:text-[#ff8787] hover:text-[#B91C1C] bg-[#DC2626]/8 dark:bg-[#DC2626]/20 rounded-full flex items-center justify-center shrink-0"
+                  >
+                    Done
+                  </button>
+
+                  <kbd className="hidden sm:inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-mono text-[#71717A] dark:text-[#a1a1aa] bg-[#F4F4F5] dark:bg-white/10 border border-black/10 dark:border-white/12 rounded-md shrink-0">
+                    ESC
+                  </kbd>
+                </div>
+
+                {/* Unfiltered Results Tray (expands smoothly inside the 30px pill when typing or filtered) */}
+                <AnimatePresence initial={false}>
+                  {showTray && (
+                    <motion.div
+                      key="spotlight-results-tray"
+                      initial={
+                        prefersReducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, height: 0 }
+                      }
+                      animate={
+                        prefersReducedMotion
+                          ? { opacity: 1 }
+                          : { opacity: 1, height: 'auto' }
+                      }
+                      exit={
+                        prefersReducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, height: 0 }
+                      }
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0.1 }
+                          : { type: 'spring', duration: 0.42, bounce: 0.12 }
+                      }
+                      className="bg-neutral-100/95 dark:bg-[#12141b]/95 border-t border-black/10 dark:border-white/10 overflow-hidden"
+                    >
+                      {/* Compact Live Filter Row (Shown only when typing or filter activated) */}
+                      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-black/5 dark:border-white/[0.08] text-xs">
+                        <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          {(
+                            [
+                              { id: 'all', label: 'All' },
+                              { id: 'movie', label: 'Movies' },
+                              { id: 'tv', label: 'TV Series' },
+                            ] as const
+                          ).map((tab) => {
+                            const active = typeFilter === tab.id;
+                            return (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setTypeFilter(tab.id)}
+                                className={`min-h-[30px] px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap active:scale-[0.97] ${
+                                  active
+                                    ? 'bg-[#DC2626] text-white shadow-xs'
+                                    : 'bg-white/80 dark:bg-[#1f222d] text-[#71717A] dark:text-[#a1a1aa] border border-black/8 dark:border-white/10 hover:text-[#18181B] dark:hover:text-white hover:bg-white dark:hover:bg-[#272b38]'
+                                }`}
+                              >
+                                {tab.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <span className="text-[#71717A] dark:text-[#a1a1aa] font-mono text-[11px] tabular-nums shrink-0">
+                          {totalResults} matches
                         </span>
                       </div>
-                      <ArrowRight
-                        className={`hidden min-[360px]:block w-4 h-4 transition-transform duration-150 ${
-                          activeIndex === idx
-                            ? 'text-[#111827] translate-x-0.5'
-                            : 'text-[#4B5563] group-hover:text-[#111827] group-hover:translate-x-0.5'
-                        }`}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
 
-              {page < totalPages && (
-                <div className="p-3 text-center">
-                  <button
-                    onClick={handleLoadMore}
-                    disabled={isLoadingMore}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg cm-glass-control text-xs font-semibold text-[#E11D2E] active:scale-[0.98]"
-                  >
-                    {isLoadingMore ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Loading More...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Load More Results (Page {page + 1} of {totalPages})</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </motion.div>
+                      {/* Subtle TMDB Smart Match Canonical Title Banner */}
+                      {!isSmartMatching &&
+                        debouncedQuery &&
+                        smartMatched &&
+                        smartResolution &&
+                        results.length > 0 && (
+                          <div className="px-4 py-2 bg-[#DC2626]/[0.07] dark:bg-[#DC2626]/15 border-b border-[#DC2626]/15 dark:border-[#DC2626]/25 flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Sparkles className="w-3.5 h-3.5 text-[#DC2626] dark:text-[#ff8787] shrink-0" />
+                              <span className="text-[#18181B] dark:text-[#f4f4f5] truncate">
+                                {smartResolution.isAmbiguous ? (
+                                  <>
+                                    Multiple editions for{' '}
+                                    <strong className="font-semibold">
+                                      {smartResolution.normalizedTitle}
+                                    </strong>
+                                  </>
+                                ) : (
+                                  <>
+                                    Smart Match:{' '}
+                                    <strong className="text-[#DC2626] dark:text-[#ff8787] font-semibold">
+                                      {smartResolution.normalizedTitle}
+                                    </strong>
+                                  </>
+                                )}
+                              </span>
+                            </div>
+                            <span className="hidden sm:inline-block text-[10px] font-mono text-[#DC2626] dark:text-[#ff8787] px-2 py-0.5 rounded-full bg-[#DC2626]/10 dark:bg-[#DC2626]/20 border border-[#DC2626]/20 dark:border-[#DC2626]/30 shrink-0">
+                              TMDB
+                            </span>
+                          </div>
+                        )}
+
+                      {/* API Error Banner */}
+                      {error && (
+                        <div className="mx-2 mt-2 p-3 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 text-xs text-[#B91C1C] dark:text-red-300">
+                            <AlertCircle className="w-4 h-4 shrink-0" />
+                            <span>{error}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => executeSearch(undefined, true)}
+                            className="px-2.5 py-1 rounded-full bg-red-100 dark:bg-red-500/25 hover:bg-red-200 dark:hover:bg-red-500/35 text-[#B91C1C] dark:text-red-200 text-xs font-semibold shrink-0"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Fallback Search Warning Banner */}
+                      {!error && searchWarning && debouncedQuery && (
+                        <div className="mx-2 mt-2 p-3 rounded-2xl bg-[#DC2626]/8 dark:bg-[#DC2626]/15 border border-[#DC2626]/20 dark:border-[#DC2626]/30 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 text-xs text-[#B91C1C] dark:text-[#ff8787]">
+                            <AlertCircle className="w-4 h-4 text-[#DC2626] dark:text-[#ff8787] shrink-0" />
+                            <span>{searchWarning}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => executeSearch(undefined, true)}
+                            className="px-2.5 py-1 rounded-full bg-[#DC2626]/12 dark:bg-[#DC2626]/25 hover:bg-[#DC2626]/20 dark:hover:bg-[#DC2626]/35 text-[#DC2626] dark:text-[#ff8787] text-xs font-semibold shrink-0"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Scrollable Results List (Never liquid-filtered) */}
+                      <div className="max-h-[60dvh] lg:max-h-96 overflow-y-auto px-2 py-2 space-y-0.5 overscroll-contain">
+                        {showBusy && results.length === 0 ? (
+                          <SearchResultsSkeleton count={5} />
+                        ) : results.length === 0 && !showBusy && !isSmartMatching ? (
+                          <EmptyState
+                            compact
+                            className="my-1 border-transparent bg-transparent dark:bg-transparent"
+                            icon={<Film className="w-5 h-5" />}
+                            title="No matching titles found"
+                            description="Try another title, actor, or genre — or let us pick something for you."
+                            actionLabel={query.trim() ? 'Clear Search' : undefined}
+                            onAction={
+                              query.trim()
+                                ? () => {
+                                    setQuery('');
+                                    setDebouncedQuery('');
+                                    inputRef.current?.focus();
+                                  }
+                                : undefined
+                            }
+                            secondaryActionLabel={onOpenSurprise ? 'Surprise Me' : undefined}
+                            onSecondaryAction={
+                              onOpenSurprise
+                                ? () => {
+                                    onClose();
+                                    onOpenSurprise();
+                                  }
+                                : undefined
+                            }
+                          />
+                        ) : (
+                          <>
+                            {results.map((item, idx) => {
+                              const isCanonicalSmartMatch =
+                                Boolean(debouncedQuery) &&
+                                smartMatched &&
+                                Boolean(normSmartCanonical) &&
+                                !smartResolution?.isAmbiguous &&
+                                normalizeForSearch(item.title) === normSmartCanonical &&
+                                idx === 0;
+                              const isActive = activeIndex === idx;
+                              const isLastRow =
+                                idx === results.length - 1 && !showLoadMore;
+
+                              return (
+                                <motion.button
+                                  key={item.id}
+                                  type="button"
+                                  initial={
+                                    prefersReducedMotion ? false : { opacity: 0 }
+                                  }
+                                  animate={{ opacity: 1 }}
+                                  transition={
+                                    prefersReducedMotion
+                                      ? { duration: 0.05 }
+                                      : {
+                                          duration: 0.2,
+                                          ease: 'easeOut',
+                                          delay: Math.min(idx * 0.04, 0.28),
+                                        }
+                                  }
+                                  onMouseEnter={() => {
+                                    if (isFinePointerDevice()) {
+                                      setActiveIndex(idx);
+                                      setHoveredResultTitle(item.title);
+                                    }
+                                  }}
+                                  onMouseLeave={() => {
+                                    if (isFinePointerDevice()) {
+                                      setHoveredResultTitle(null);
+                                    }
+                                  }}
+                                  onClick={() => handleSelectItem(item)}
+                                  className={`group/card w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 cursor-pointer transition-all duration-150 ${
+                                    isLastRow ? 'rounded-b-3xl rounded-t-2xl' : 'rounded-2xl'
+                                  } ${
+                                    isActive
+                                      ? 'bg-white dark:bg-[#1f222e] shadow-md ring-1 ring-[#DC2626]/20 dark:ring-[#DC2626]/40'
+                                      : 'hover:bg-white dark:hover:bg-[#1f222e] hover:shadow-md'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-14 sm:w-11 sm:h-[62px] rounded-lg overflow-hidden shrink-0 border border-black/8 dark:border-white/10 bg-white dark:bg-[#161820]">
+                                      <MediaPoster media={item} aspect="poster" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <span
+                                          className={`text-sm sm:text-[15px] font-medium truncate transition-colors ${
+                                            isActive
+                                              ? 'text-[#DC2626] dark:text-[#ff8787]'
+                                              : 'text-[#18181B] dark:text-[#f4f4f5] group-hover/card:text-[#DC2626] dark:group-hover/card:text-[#ff8787]'
+                                          }`}
+                                        >
+                                          {item.title}
+                                        </span>
+                                        {isCanonicalSmartMatch && (
+                                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#DC2626]/10 dark:bg-[#DC2626]/20 text-[10px] font-medium text-[#DC2626] dark:text-[#ff8787] shrink-0">
+                                            <Sparkles className="w-2.5 h-2.5" />
+                                            <span>Best Match</span>
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-xs text-[#71717A] dark:text-[#a1a1aa] mt-0.5">
+                                        <span className="tabular-nums">
+                                          {item.year > 0 ? item.year : 'TBA'}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span>
+                                          {item.type === 'movie' ? 'Movie' : 'TV Series'}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-[#71717A] dark:text-[#a1a1aa]">
+                                          <Star className="w-3 h-3 fill-[#DC2626] text-[#DC2626]" />
+                                          {item.rating > 0 ? item.rating.toFixed(1) : 'NR'}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <ChevronRight
+                                    className={`w-4 h-4 shrink-0 text-[#DC2626] dark:text-[#ff8787] transition-opacity duration-200 ${
+                                      isActive
+                                        ? 'opacity-100'
+                                        : 'opacity-0 group-hover/card:opacity-100'
+                                    }`}
+                                  />
+                                </motion.button>
+                              );
+                            })}
+
+                            {showLoadMore && (
+                              <div className="pt-2 pb-1 text-center">
+                                <button
+                                  type="button"
+                                  onClick={handleLoadMore}
+                                  disabled={isLoadingMore}
+                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-white dark:bg-[#1f222d] hover:bg-white/90 dark:hover:bg-[#272b38] border border-black/10 dark:border-white/12 shadow-xs text-xs font-semibold text-[#DC2626] dark:text-[#ff8787] active:scale-[0.98] transition-all"
+                                >
+                                  {isLoadingMore ? (
+                                    <>
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      <span>Loading More...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>
+                                        Load More (Page {page + 1} of {totalPages})
+                                      </span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+
+              {/* Emerging Liquid Circular Shortcut Bubbles (Desktop Fine-Pointer Hover, Empty Query) */}
+              <div className="hidden lg:flex items-center gap-3 xl:gap-4 shrink-0 absolute left-full pl-3 xl:pl-4 top-0 h-16">
+                <AnimatePresence>
+                  {showShortcutBubbles &&
+                    shortcuts.map((shortcut, index) => {
+                      const Icon = shortcut.icon;
+                      const count = shortcuts.length;
+                      return (
+                        <motion.button
+                          key={shortcut.id}
+                          type="button"
+                          aria-label={shortcut.label}
+                          title={shortcut.label}
+                          onMouseEnter={() => {
+                            if (isFinePointerDevice()) {
+                              setHoveredShortcutLabel(shortcut.label);
+                            }
+                          }}
+                          onMouseLeave={() => {
+                            if (isFinePointerDevice()) {
+                              setHoveredShortcutLabel(null);
+                            }
+                          }}
+                          onClick={shortcut.onClick}
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { scale: 0.7, x: -(64 * (index + 1)) }
+                          }
+                          animate={
+                            prefersReducedMotion
+                              ? { opacity: 1 }
+                              : { scale: 1, x: 0 }
+                          }
+                          exit={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : {
+                                  scale: 0.7,
+                                  x:
+                                    16 * (count - index - 1) +
+                                    64 * (count - index - 1),
+                                }
+                          }
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0.1 }
+                              : {
+                                  type: 'spring',
+                                  duration: 0.8,
+                                  bounce: 0.2,
+                                  delay: index * 0.05,
+                                }
+                          }
+                          className="group/shortcut size-14 xl:size-16 rounded-full bg-white/95 dark:bg-[#1a1c25]/95 backdrop-blur-xl border border-[#18181B]/10 dark:border-white/12 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.26)] dark:shadow-[0_18px_40px_-10px_rgba(0,0,0,0.75)] flex items-center justify-center cursor-pointer transition-shadow hover:shadow-[0_18px_40px_-10px_rgba(220,38,38,0.22)] shrink-0"
+                        >
+                          <Icon
+                            strokeWidth={1.6}
+                            className="w-5 h-5 xl:w-6 xl:h-6 text-[#18181B] dark:text-[#f4f4f5] opacity-40 dark:opacity-60 group-hover/shortcut:opacity-100 group-hover/shortcut:text-[#DC2626] dark:group-hover/shortcut:text-[#ff6b6b] transition-all duration-200"
+                          />
+                        </motion.button>
+                      );
+                    })}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </motion.div>
   );
 };
-

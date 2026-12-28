@@ -45,7 +45,11 @@ import {
   Camera,
   Upload,
   KeyRound,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
+import { useTheme } from '../hooks/useTheme';
 
 const AvatarCropModal = React.lazy(() =>
   import('./AvatarCropModal').then((m) => ({ default: m.AvatarCropModal }))
@@ -147,6 +151,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [bucketSetupNeeded, setBucketSetupNeeded] = useState(false);
   const [avatarImageLoadFailed, setAvatarImageLoadFailed] = useState(false);
   const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
+  const { theme, setTheme } = useTheme();
 
   useEffect(() => {
     setAvatarImageLoadFailed(false);
@@ -450,13 +455,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <div className="space-y-6 sm:space-y-8 pb-10 sm:pb-16">
       {/* Signed-Out Callout Banner */}
       {!isAuthenticated && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#E11D2E]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-white/95 dark:bg-[#161820]/95 border border-[#E11D2E]/25 dark:border-[#E11D2E]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
           <div className="space-y-1">
-            <h2 className="font-['Outfit'] text-sm sm:text-base font-bold text-[#111827] flex items-center gap-2">
+            <h2 className="font-['Outfit'] text-sm sm:text-base font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2">
               <LogIn className="w-4 h-4 text-[#E11D2E] shrink-0" />
               <span>Sign In for Persistent Profile &amp; Viewing Journal</span>
             </h2>
-            <p className="text-xs text-[#374151] max-w-2xl leading-relaxed">
+            <p className="text-xs text-[#374151] dark:text-[#a1a1aa] max-w-2xl leading-relaxed">
               Sign in with your Supabase account to customize your cinephile profile, record dated entries in your Viewing Journal, and sync statistics across devices.
             </p>
           </div>
@@ -469,7 +474,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </button>
             <button
               onClick={() => onOpenAuthModal?.('signup')}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#111827] font-semibold text-xs whitespace-nowrap"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F3F4F6] dark:bg-[#1f222d] hover:bg-[#E5E7EB] dark:hover:bg-[#272b38] border border-[#E5E7EB] dark:border-white/10 text-[#111827] dark:text-[#f4f4f5] font-semibold text-xs whitespace-nowrap"
             >
               Create Account
             </button>
@@ -590,9 +595,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* Loading Skeleton */}
       {isLoading ? (
-        <div className="py-20 text-center rounded-2xl border border-[#ECEEF2] bg-[#F9FAFB] space-y-3">
+        <div className="py-20 text-center rounded-2xl border border-[#ECEEF2] dark:border-white/[0.08] bg-[#F9FAFB] dark:bg-[#161820] space-y-3">
           <Loader2 className="w-8 h-8 mx-auto text-[#E11D2E] animate-spin" />
-          <p className="text-sm font-medium text-[#374151]">
+          <p className="text-sm font-medium text-[#374151] dark:text-[#d4d4d8]">
             Loading your persistent profile and viewing history...
           </p>
         </div>
@@ -605,7 +610,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {/* Avatar container + Quick Photo Controls */}
                 <div className="flex flex-col items-center gap-2.5 shrink-0">
                   <div className="relative group w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-[#E11D2E] to-[#B91C1C] p-0.5 shadow-xl shadow-[#E11D2E]/15">
-                    <div className="w-full h-full rounded-2xl bg-[#F5F6F8] flex items-center justify-center overflow-hidden relative">
+                    <div className="w-full h-full rounded-2xl bg-[#F5F6F8] dark:bg-[#1a1d26] flex items-center justify-center overflow-hidden relative">
                       {hasValidAvatar ? (
                         <img
                           src={userProfile!.avatarUrl!}
@@ -651,7 +656,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         type="button"
                         disabled={isUploadingAvatar || isRemovingAvatar}
                         onClick={handleTriggerFileSelect}
-                        className="cm-glass-control px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#C81827] hover:text-[#991B1B] flex items-center gap-1 transition-colors disabled:opacity-40"
+                        className="cm-glass-control px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#C81827] dark:text-[#ff8787] hover:text-[#991B1B] dark:hover:text-white flex items-center gap-1 transition-colors disabled:opacity-40"
                       >
                         <Upload className="w-3 h-3" />
                         <span>{hasValidAvatar ? 'Change Photo' : 'Upload Photo'}</span>
@@ -662,7 +667,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           type="button"
                           disabled={isUploadingAvatar || isRemovingAvatar}
                           onClick={handleRemoveAvatarClick}
-                          className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-[11px] font-semibold text-red-700 flex items-center gap-1 transition-colors disabled:opacity-40"
+                          className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-center gap-1 transition-colors disabled:opacity-40"
                         >
                           {isRemovingAvatar ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -677,7 +682,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenAuthModal?.('signin')}
-                      className="text-[11px] text-[#6B7280] hover:text-[#C81827] flex items-center gap-1 transition-colors"
+                      className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#C81827] dark:hover:text-[#ff8787] flex items-center gap-1 transition-colors"
                     >
                       <Camera className="w-3 h-3 text-[#E11D2E]" />
                       <span>Sign in to add photo</span>
@@ -688,21 +693,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {/* User Identity Details */}
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                    <h1 className="font-['Outfit'] text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+                    <h1 className="font-['Outfit'] text-2xl sm:text-3xl font-bold text-[#111827] dark:text-[#f4f4f5] tracking-tight">
                       {displayName}
                     </h1>
-                    <span className="text-xs text-[#C81827] font-medium">
+                    <span className="text-xs text-[#C81827] dark:text-[#ff8787] font-medium">
                       · {cinephileTier}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#6B7280]">
+                  <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                     {userProfile?.username ? `@${userProfile.username} · ` : ''}
                     {userEmail ? `${userEmail} · ` : ''}
                     {memberSince ? `Member since ${memberSince}` : 'Local Browser Profile'}
                   </p>
 
-                  <p className="text-sm text-[#374151] mt-2 max-w-xl leading-relaxed">
+                  <p className="text-sm text-[#374151] dark:text-[#d4d4d8] mt-2 max-w-xl leading-relaxed">
                     {userProfile?.bio
                       ? userProfile.bio
                       : isAuthenticated
@@ -711,49 +716,49 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   </p>
 
                   {userProfile?.favoriteGenres && userProfile.favoriteGenres.length > 0 && (
-                    <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-[#C81827]/90">
-                      <span className="text-[#6B7280]">Preferred Genres:</span>
+                    <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-[#C81827]/90 dark:text-[#ff8787]">
+                      <span className="text-[#6B7280] dark:text-[#a1a1aa]">Preferred Genres:</span>
                       <span>{userProfile.favoriteGenres.join(' · ')}</span>
                     </div>
                   )}
 
                   {/* Quick Micro Stats */}
-                  <div className="pt-2.5 sm:pt-3 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-4 text-xs text-[#6B7280]">
+                  <div className="pt-2.5 sm:pt-3 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-2 sm:gap-4 text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                     <span className="flex items-center gap-1.5">
                       <Film className="w-3.5 h-3.5 text-[#E11D2E]" />
-                      <strong className="text-[#111827] font-mono tabular-nums">
+                      <strong className="text-[#111827] dark:text-[#f4f4f5] font-mono tabular-nums">
                         {completedCount}
                       </strong>{' '}
                       Watched
                     </span>
-                    <span aria-hidden="true" className="text-[#4B5563]">·</span>
+                    <span aria-hidden="true" className="text-[#4B5563] dark:text-white/25">·</span>
                     <span className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-sky-700" />
-                      <strong className="text-[#111827] font-mono tabular-nums">
+                      <Clock className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
+                      <strong className="text-[#111827] dark:text-[#f4f4f5] font-mono tabular-nums">
                         {totalHoursWatched}h
                       </strong>{' '}
                       Screen Time
                     </span>
-                    <span aria-hidden="true" className="text-[#4B5563]">·</span>
+                    <span aria-hidden="true" className="text-[#4B5563] dark:text-white/25">·</span>
                     <span className="flex items-center gap-1.5">
-                      <Heart className="w-3.5 h-3.5 text-rose-700" />
-                      <strong className="text-[#111827] font-mono tabular-nums">
+                      <Heart className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
+                      <strong className="text-[#111827] dark:text-[#f4f4f5] font-mono tabular-nums">
                         {favouritesCount}
                       </strong>{' '}
                       Favourites
                     </span>
-                    <span aria-hidden="true" className="text-[#4B5563]">·</span>
+                    <span aria-hidden="true" className="text-[#4B5563] dark:text-white/25">·</span>
                     <span className="flex items-center gap-1.5">
                       <Star className="w-3.5 h-3.5 text-yellow-400" />
-                      <strong className="text-[#111827] font-mono tabular-nums">
+                      <strong className="text-[#111827] dark:text-[#f4f4f5] font-mono tabular-nums">
                         {avgPersonalRating ? `${avgPersonalRating} ★` : '—'}
                       </strong>{' '}
                       Avg Rating ({ratingValues.length})
                     </span>
-                    <span aria-hidden="true" className="text-[#4B5563]">·</span>
+                    <span aria-hidden="true" className="text-[#4B5563] dark:text-white/25">·</span>
                     <span className="flex items-center gap-1.5">
-                      <Flame className="w-3.5 h-3.5 text-orange-700" />
-                      <strong className="text-[#111827] font-mono tabular-nums">
+                      <Flame className="w-3.5 h-3.5 text-orange-700 dark:text-orange-400" />
+                      <strong className="text-[#111827] dark:text-[#f4f4f5] font-mono tabular-nums">
                         {distinctWatchDays}d
                       </strong>{' '}
                       Logged Days
@@ -768,7 +773,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={openEditModal}
-                    className="cm-glass-control min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#111827] flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="cm-glass-control min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-[#E11D2E]" />
                     <span>Edit Profile</span>
@@ -780,7 +785,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         ? onOpenChangePassword()
                         : setIsLocalChangePasswordOpen(true)
                     }
-                    className="cm-glass-control min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#111827] flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="cm-glass-control min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     <KeyRound className="w-3.5 h-3.5 text-[#E11D2E]" />
                     <span>Change Password</span>
@@ -789,7 +794,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-xs font-semibold text-red-700 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign Out</span>
@@ -804,13 +809,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8">
             {/* Left: Genre & Taste DNA + Auteur Affinity */}
             <div className="md:col-span-6 space-y-5 sm:space-y-6">
-              <div className="p-4 sm:p-6 rounded-2xl bg-[#F9FAFB] border border-[#ECEEF2] space-y-4">
+              <div className="p-4 sm:p-6 rounded-2xl bg-[#F9FAFB] dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-['Outfit'] text-base font-bold text-[#111827] flex items-center gap-2">
+                  <h2 className="font-['Outfit'] text-base font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#E11D2E]" />
                     <span>Cinematic Taste DNA</span>
                   </h2>
-                  <span className="text-xs text-[#6B7280]">
+                  <span className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                     {combinedJournal.length > 0
                       ? 'Based on watched history'
                       : 'Based on saved watchlist'}
@@ -819,15 +824,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
                 {sortedGenres.length === 0 ? (
                   <div className="py-10 text-center space-y-2">
-                    <p className="text-xs text-[#6B7280]">
+                    <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                       No genre data recorded yet.
                     </p>
-                    <p className="text-[11px] text-[#6B7280] max-w-sm mx-auto">
+                    <p className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] max-w-sm mx-auto">
                       Mark titles as Completed or add movies and TV shows to your Watchlist to compute your authentic genre distribution.
                     </p>
                     <button
                       onClick={() => onNavigateTab('discover')}
-                      className="mt-2 px-3.5 py-1.5 rounded-lg bg-[#F3F4F6] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-xs text-[#E11D2E] font-medium"
+                      className="mt-2 px-3.5 py-1.5 rounded-lg bg-[#F3F4F6] dark:bg-[#1f222d] hover:bg-[#E5E7EB] dark:hover:bg-[#272b38] border border-[#E5E7EB] dark:border-white/10 text-xs text-[#E11D2E] dark:text-[#ff8787] font-medium"
                     >
                       Explore Catalogue
                     </button>
@@ -842,12 +847,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       return (
                         <div key={genre} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-[#111827] font-medium">{genre}</span>
-                            <span className="text-[#6B7280] font-mono tabular-nums">
+                            <span className="text-[#111827] dark:text-[#f4f4f5] font-medium">{genre}</span>
+                            <span className="text-[#6B7280] dark:text-[#a1a1aa] font-mono tabular-nums">
                               {count} {count === 1 ? 'title' : 'titles'} ({percentage}%)
                             </span>
                           </div>
-                          <div className="w-full h-2 bg-[#F3F4F6] rounded-full overflow-hidden">
+                          <div className="w-full h-2 bg-[#F3F4F6] dark:bg-white/10 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-gradient-to-r from-[#E11D2E] to-[#F43F5E] rounded-full transition-all duration-500"
                               style={{ width: `${percentage}%` }}
@@ -861,17 +866,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
 
               {/* Auteur / Director Affinity (Computed from user's real titles) */}
-              <div className="p-4 sm:p-6 rounded-2xl bg-[#F9FAFB] border border-[#ECEEF2] space-y-4">
+              <div className="p-4 sm:p-6 rounded-2xl bg-[#F9FAFB] dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-['Outfit'] text-base font-bold text-[#111827] flex items-center gap-2">
-                    <Heart className="w-4 h-4 text-rose-700" />
+                  <h2 className="font-['Outfit'] text-base font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2">
+                    <Heart className="w-4 h-4 text-rose-700 dark:text-rose-400" />
                     <span>Director &amp; Creator Affinity</span>
                   </h2>
-                  <span className="text-xs text-[#6B7280]">From your library</span>
+                  <span className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">From your library</span>
                 </div>
 
                 {topDirectors.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#6B7280]">
+                  <div className="py-6 text-center text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                     Add or complete films in your library to see your most-watched directors.
                   </div>
                 ) : (
@@ -879,13 +884,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     {topDirectors.map(([directorName, info]) => (
                       <div
                         key={directorName}
-                        className="p-3 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] space-y-1"
+                        className="p-3 rounded-xl bg-[#F3F4F6] dark:bg-[#1c1f2a] border border-[#ECEEF2] dark:border-white/[0.08] space-y-1"
                       >
-                        <div className="text-xs font-semibold text-[#111827]">{directorName}</div>
-                        <div className="text-[11px] text-[#6B7280] line-clamp-1">
+                        <div className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5]">{directorName}</div>
+                        <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] line-clamp-1">
                           {info.titles.join(', ')}
                         </div>
-                        <div className="text-[10px] font-mono text-[#E11D2E]/90 pt-0.5 tabular-nums">
+                        <div className="text-[10px] font-mono text-[#E11D2E]/90 dark:text-[#ff8787] pt-0.5 tabular-nums">
                           {info.count} {info.count === 1 ? 'title' : 'titles'} in library
                         </div>
                       </div>
@@ -897,14 +902,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             {/* Right: Dated Viewing Journal (watch_history) */}
             <div className="md:col-span-6 space-y-5 sm:space-y-6">
-              <div className="p-4 sm:p-6 rounded-2xl bg-[#F9FAFB] border border-[#ECEEF2] space-y-4">
+              <div className="p-4 sm:p-6 rounded-2xl bg-[#F9FAFB] dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div>
-                    <h2 className="font-['Outfit'] text-base font-bold text-[#111827] flex items-center gap-2">
+                    <h2 className="font-['Outfit'] text-base font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2">
                       <BookOpen className="w-4 h-4 text-[#E11D2E]" />
                       <span>Viewing Journal &amp; Watch History</span>
                     </h2>
-                    <p className="text-[11px] text-[#6B7280] mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] mt-0.5">
                       Chronological log of completed titles, watch dates &amp; personal ratings
                     </p>
                   </div>
@@ -913,7 +918,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       <button
                         type="button"
                         onClick={onOpenImportCompleted}
-                        className="cm-glass-control min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#C81827] hover:text-[#991B1B] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                        className="cm-glass-control min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#C81827] dark:text-[#ff8787] hover:text-[#991B1B] dark:hover:text-white flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                       >
                         <Upload className="w-3.5 h-3.5 text-[#E11D2E]" />
                         <span>Import Completed List</span>
@@ -921,7 +926,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     )}
                     <button
                       onClick={() => onNavigateTab('watchlist')}
-                      className="min-h-[36px] px-1 text-xs text-[#E11D2E] hover:text-[#C81827] flex items-center gap-0.5 font-medium whitespace-nowrap"
+                      className="min-h-[36px] px-1 text-xs text-[#E11D2E] dark:text-[#ff8787] hover:text-[#C81827] dark:hover:text-white flex items-center gap-0.5 font-medium whitespace-nowrap"
                     >
                       <span>Manage Library</span>
                       <ChevronRight className="w-3 h-3" />
@@ -930,19 +935,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
 
                 {combinedJournal.length === 0 ? (
-                  <div className="py-12 text-center text-[#6B7280] space-y-2.5">
-                    <Calendar className="w-8 h-8 mx-auto text-[#4B5563] stroke-1" />
-                    <p className="text-xs text-[#374151] font-medium">
+                  <div className="py-12 text-center text-[#6B7280] dark:text-[#a1a1aa] space-y-2.5">
+                    <Calendar className="w-8 h-8 mx-auto text-[#4B5563] dark:text-[#71717a] stroke-1" />
+                    <p className="text-xs text-[#374151] dark:text-[#d4d4d8] font-medium">
                       Your Viewing Journal is empty
                     </p>
-                    <p className="text-[11px] text-[#6B7280] max-w-xs mx-auto leading-relaxed">
+                    <p className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] max-w-xs mx-auto leading-relaxed">
                       Open any movie or TV series and set its status to Completed, or import an existing completed list from a file or screenshot.
                     </p>
                     {onOpenImportCompleted && (
                       <button
                         type="button"
                         onClick={onOpenImportCompleted}
-                        className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E11D2E]/10 hover:bg-[#E11D2E]/18 border border-[#E11D2E]/25 text-xs text-[#C81827] font-semibold transition-colors"
+                        className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E11D2E]/10 hover:bg-[#E11D2E]/18 border border-[#E11D2E]/25 text-xs text-[#C81827] dark:text-[#ff8787] font-semibold transition-colors"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         <span>Import Completed List</span>
@@ -958,11 +963,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       return (
                         <div
                           key={`${item.mediaId}-${item.watchedAt}`}
-                          className="p-3 rounded-xl bg-[#F3F4F6] border border-[#ECEEF2] hover:border-[#E11D2E]/30 transition-colors flex gap-3 items-start group"
+                          className="p-3 rounded-xl bg-[#F3F4F6] dark:bg-[#1c1f2a] border border-[#ECEEF2] dark:border-white/[0.08] hover:border-[#E11D2E]/30 transition-colors flex gap-3 items-start group"
                         >
                           <div
                             onClick={() => onSelectMedia(item.media)}
-                            className="w-12 h-16 rounded overflow-hidden shrink-0 border border-[#E5E7EB] cursor-pointer"
+                            className="w-12 h-16 rounded overflow-hidden shrink-0 border border-[#E5E7EB] dark:border-white/10 cursor-pointer"
                           >
                             <MediaPoster media={item.media} aspect="poster" />
                           </div>
@@ -970,13 +975,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             <div className="flex items-center justify-between gap-2 text-xs">
                               <h4
                                 onClick={() => onSelectMedia(item.media)}
-                                className="font-semibold text-[#111827] group-hover:text-[#E11D2E] transition-colors truncate cursor-pointer"
+                                className="font-semibold text-[#111827] dark:text-[#f4f4f5] group-hover:text-[#E11D2E] dark:group-hover:text-[#ff8787] transition-colors truncate cursor-pointer"
                               >
                                 {item.media.title}
                               </h4>
                               <div className="flex items-center gap-2 shrink-0">
                                 {item.personalRating && item.personalRating > 0 ? (
-                                  <span className="font-mono text-[#E11D2E] font-semibold tabular-nums">
+                                  <span className="font-mono text-[#E11D2E] dark:text-[#ff8787] font-semibold tabular-nums">
                                     {item.personalRating}/10 ★
                                   </span>
                                 ) : null}
@@ -984,7 +989,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                                   <button
                                     onClick={() => onDeleteHistoryEntry(item.mediaId)}
                                     title="Remove from watch history"
-                                    className="text-[#6B7280] hover:text-red-400 p-1 rounded transition-colors"
+                                    className="text-[#6B7280] dark:text-[#a1a1aa] hover:text-red-400 p-1 rounded transition-colors"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -992,8 +997,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2 text-[11px] text-[#6B7280] mt-0.5 font-mono tabular-nums">
-                              <span className="flex items-center gap-1 text-[#374151]">
+                            <div className="flex items-center gap-2 text-[11px] text-[#6B7280] dark:text-[#a1a1aa] mt-0.5 font-mono tabular-nums">
+                              <span className="flex items-center gap-1 text-[#374151] dark:text-[#d4d4d8]">
                                 <Calendar className="w-3 h-3 text-[#E11D2E]/85" />
                                 Watched {formattedDate}
                               </span>
@@ -1004,7 +1009,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             </div>
 
                             {item.reviewNotes && (
-                              <p className="text-[11px] text-[#374151] italic line-clamp-2 mt-1.5">
+                              <p className="text-[11px] text-[#374151] dark:text-[#d4d4d8] italic line-clamp-2 mt-1.5">
                                 "{item.reviewNotes}"
                               </p>
                             )}
@@ -1018,22 +1023,70 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
           </div>
 
+          {/* Appearance Theme Selector (Always visible in Profile & Settings) */}
+          <div className="cm-glass-surface rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="font-['Outfit'] text-base font-bold text-[#111827] dark:text-[#f4f4f5]">
+                Appearance
+              </h2>
+              <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
+                Choose Light Mode, Obsidian Dark Mode, or follow your device preference.
+              </p>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Color theme"
+              className="inline-flex items-center p-1 rounded-xl bg-[#F3F4F6] dark:bg-[#101218] border border-[#E5E7EB] dark:border-white/10 gap-1 shrink-0 self-start sm:self-center"
+            >
+              {(
+                [
+                  { id: 'light', label: 'Light', icon: Sun },
+                  { id: 'dark', label: 'Dark', icon: Moon },
+                  { id: 'system', label: 'System', icon: Monitor },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const active = theme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setTheme(id)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-[#222634] text-[#111827] dark:text-white shadow-xs ring-1 ring-black/5 dark:ring-white/10'
+                        : 'text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 ${
+                        active ? 'text-[#DC2626]' : 'text-current'
+                      }`}
+                    />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Account & Session Management Section */}
           {isAuthenticated && (
             <div className="cm-glass-surface rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="font-['Outfit'] text-base font-bold text-[#111827]">
+                <h2 className="font-['Outfit'] text-base font-bold text-[#111827] dark:text-[#f4f4f5]">
                   Account &amp; Session Settings
                 </h2>
-                <p className="text-xs text-[#6B7280]">
-                  Signed in as <span className="text-[#1F2937] font-medium">{userEmail || displayName}</span> · Manage your profile, password, and active Supabase session.
+                <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
+                  Signed in as <span className="text-[#1F2937] dark:text-[#f4f4f5] font-medium">{userEmail || displayName}</span> · Manage your profile, password, and active Supabase session.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={openEditModal}
-                  className="cm-glass-control min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-[#111827] flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="cm-glass-control min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <Edit3 className="w-3.5 h-3.5 text-[#E11D2E]" />
                   <span>Edit Profile</span>
@@ -1045,7 +1098,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       ? onOpenChangePassword()
                       : setIsLocalChangePasswordOpen(true)
                   }
-                  className="cm-glass-control min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-[#111827] flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="cm-glass-control min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-[#E11D2E]" />
                   <span>Change Password</span>
@@ -1054,9 +1107,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={onSignOut}
-                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-xs font-bold text-red-800 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-xs font-bold text-red-800 dark:text-red-300 flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
-                    <LogOut className="w-4 h-4 text-red-700" />
+                    <LogOut className="w-4 h-4 text-red-700 dark:text-red-400" />
                     <span>Sign Out of CineMax</span>
                   </button>
                 )}
@@ -1092,12 +1145,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               className="cm-glass-panel relative z-10 w-full max-w-lg rounded-2xl overflow-hidden my-auto"
             >
               <div className="cm-glass-subbar px-6 py-4 flex items-center justify-between">
-                <h3 className="font-['Outfit'] text-lg font-bold text-[#111827]">
+                <h3 className="font-['Outfit'] text-lg font-bold text-[#111827] dark:text-[#f4f4f5]">
                   Edit Cinephile Profile
                 </h3>
                 <button
                   onClick={() => setIsEditingProfile(false)}
-                  className="cm-glass-control p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg"
+                  className="cm-glass-control p-1.5 text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-white rounded-lg"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1105,8 +1158,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
                 {profileFormError && (
-                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-700 dark:text-red-400 shrink-0 mt-0.5" />
                     <span>{profileFormError}</span>
                   </div>
                 )}
@@ -1115,7 +1168,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="cm-glass-surface p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-[#E11D2E] to-[#B91C1C] p-0.5 shrink-0">
-                      <div className="w-full h-full rounded-xl bg-[#F5F6F8] flex items-center justify-center overflow-hidden">
+                      <div className="w-full h-full rounded-xl bg-[#F5F6F8] dark:bg-[#1a1d26] flex items-center justify-center overflow-hidden">
                         {hasValidAvatar ? (
                           <img
                             src={userProfile!.avatarUrl!}
@@ -1131,10 +1184,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-[#111827]">
+                      <div className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5]">
                         Profile Picture
                       </div>
-                      <div className="text-[11px] text-[#6B7280]">
+                      <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa]">
                         JPEG, PNG, or WebP up to 10 MB · Public avatar URL
                       </div>
                     </div>
@@ -1145,7 +1198,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       type="button"
                       disabled={isUploadingAvatar || isRemovingAvatar}
                       onClick={handleTriggerFileSelect}
-                      className="px-3 py-1.5 rounded-lg bg-[#E11D2E]/10 hover:bg-[#E11D2E]/18 border border-[#E11D2E]/25 text-xs font-semibold text-[#C81827] flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                      className="px-3 py-1.5 rounded-lg bg-[#E11D2E]/10 hover:bg-[#E11D2E]/18 border border-[#E11D2E]/25 text-xs font-semibold text-[#C81827] dark:text-[#ff8787] flex items-center gap-1.5 transition-colors disabled:opacity-40"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>{hasValidAvatar ? 'Change Photo' : 'Upload Photo'}</span>
@@ -1155,7 +1208,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         type="button"
                         disabled={isUploadingAvatar || isRemovingAvatar}
                         onClick={handleRemoveAvatarClick}
-                        className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-700 flex items-center gap-1 transition-colors disabled:opacity-40"
+                        className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-1 transition-colors disabled:opacity-40"
                         title="Remove Profile Photo"
                       >
                         {isRemovingAvatar ? (
@@ -1170,7 +1223,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#374151]">
+                  <label className="block text-xs font-medium text-[#374151] dark:text-[#d4d4d8]">
                     Display Name
                   </label>
                   <input
@@ -1179,12 +1232,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     maxLength={80}
                     value={editDisplayName}
                     onChange={(e) => setEditDisplayName(e.target.value)}
-                    className="cm-glass-input w-full px-3.5 py-2 text-sm rounded-xl text-[#111827] focus:outline-none"
+                    className="cm-glass-input w-full px-3.5 py-2 text-sm rounded-xl text-[#111827] dark:text-[#f4f4f5] focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#374151]">
+                  <label className="block text-xs font-medium text-[#374151] dark:text-[#d4d4d8]">
                     Username (optional, 3–30 alphanumeric/underscore)
                   </label>
                   <input
@@ -1193,12 +1246,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     placeholder="cinephile_alex"
                     value={editUsername}
                     onChange={(e) => setEditUsername(e.target.value)}
-                    className="cm-glass-input w-full px-3.5 py-2 text-sm rounded-xl text-[#111827] placeholder:text-slate-600 focus:outline-none font-mono"
+                    className="cm-glass-input w-full px-3.5 py-2 text-sm rounded-xl text-[#111827] dark:text-[#f4f4f5] placeholder:text-slate-600 dark:placeholder:text-[#71717a] focus:outline-none font-mono"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-[#374151]">
+                  <label className="block text-xs font-medium text-[#374151] dark:text-[#d4d4d8]">
                     Personal Bio
                   </label>
                   <textarea
@@ -1207,12 +1260,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     placeholder="Share your favourite movements, directors, or cinema philosophy..."
                     value={editBio}
                     onChange={(e) => setEditBio(e.target.value)}
-                    className="cm-glass-input w-full px-3.5 py-2 text-sm rounded-xl text-[#111827] placeholder:text-slate-600 focus:outline-none resize-none"
+                    className="cm-glass-input w-full px-3.5 py-2 text-sm rounded-xl text-[#111827] dark:text-[#f4f4f5] placeholder:text-slate-600 dark:placeholder:text-[#71717a] focus:outline-none resize-none"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-medium text-[#374151]">
+                  <label className="block text-xs font-medium text-[#374151] dark:text-[#d4d4d8]">
                     Preferred Genres
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -1226,7 +1279,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                             active
                               ? 'bg-[#E11D2E] text-white border border-[#E11D2E] font-semibold'
-                              : 'cm-glass-control text-[#374151] hover:text-[#111827]'
+                              : 'cm-glass-control text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white'
                           }`}
                         >
                           {genre}
@@ -1247,7 +1300,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         setIsLocalChangePasswordOpen(true);
                       }
                     }}
-                    className="cm-glass-control px-3.5 py-2 rounded-xl text-xs font-semibold text-[#C81827] hover:text-[#991B1B] flex items-center gap-1.5"
+                    className="cm-glass-control px-3.5 py-2 rounded-xl text-xs font-semibold text-[#C81827] dark:text-[#ff8787] hover:text-[#991B1B] dark:hover:text-white flex items-center gap-1.5"
                   >
                     <KeyRound className="w-3.5 h-3.5 text-[#E11D2E]" />
                     <span>Change Password</span>
@@ -1257,7 +1310,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsEditingProfile(false)}
-                      className="cm-glass-control px-4 py-2 rounded-xl text-xs font-medium text-[#374151] hover:text-[#111827]"
+                      className="cm-glass-control px-4 py-2 rounded-xl text-xs font-medium text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white"
                     >
                       Cancel
                     </button>

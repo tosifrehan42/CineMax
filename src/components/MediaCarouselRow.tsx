@@ -121,17 +121,17 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
                 {icon}
               </span>
             )}
-            <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] tracking-tight leading-snug">
+            <h2 className="font-['Plus_Jakarta_Sans'] text-base min-[380px]:text-lg sm:text-xl font-bold text-[#111827] dark:text-[#f4f4f5] tracking-tight leading-snug">
               {title}
             </h2>
             {badgeText && (
-              <span className="inline-flex items-center px-2 py-0.5 text-[10px] leading-none font-mono font-semibold uppercase tracking-wider rounded-full bg-[#E11D2E]/10 text-[#E11D2E] border border-[#E11D2E]/20 shrink-0">
+              <span className="inline-flex items-center px-2 py-0.5 text-[10px] leading-none font-mono font-semibold uppercase tracking-wider rounded-full bg-[#E11D2E]/10 dark:bg-[#E11D2E]/20 text-[#E11D2E] dark:text-[#ff8787] border border-[#E11D2E]/20 dark:border-[#E11D2E]/35 shrink-0">
                 {badgeText}
               </span>
             )}
           </div>
           {subtitle && (
-            <p className="text-[11px] sm:text-[13px] text-[#6B7280] leading-snug sm:leading-relaxed line-clamp-1 sm:truncate">
+            <p className="text-[11px] sm:text-[13px] text-[#6B7280] dark:text-[#a1a1aa] leading-snug sm:leading-relaxed line-clamp-1 sm:truncate">
               {subtitle}
             </p>
           )}
@@ -145,7 +145,7 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
               onClick={() => handleScrollBy('left')}
               disabled={!canScrollLeft}
               aria-label={`Scroll ${title} left`}
-              className="p-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB] shadow-xs disabled:opacity-35 disabled:pointer-events-none transition-colors"
+              className="p-1.5 rounded-full bg-white dark:bg-[#1a1d26] border border-[#E5E7EB] dark:border-white/10 text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:border-[#D1D5DB] dark:hover:border-white/20 hover:scale-105 active:scale-95 shadow-xs disabled:opacity-35 disabled:pointer-events-none transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -154,7 +154,7 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
               onClick={() => handleScrollBy('right')}
               disabled={!canScrollRight}
               aria-label={`Scroll ${title} right`}
-              className="p-1.5 rounded-full bg-white border border-[#E5E7EB] text-[#374151] hover:text-[#111827] hover:border-[#D1D5DB] shadow-xs disabled:opacity-35 disabled:pointer-events-none transition-colors"
+              className="p-1.5 rounded-full bg-white dark:bg-[#1a1d26] border border-[#E5E7EB] dark:border-white/10 text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white hover:border-[#D1D5DB] dark:hover:border-white/20 hover:scale-105 active:scale-95 shadow-xs disabled:opacity-35 disabled:pointer-events-none transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -164,7 +164,7 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
             <button
               type="button"
               onClick={onExploreAll}
-              className="group/explore min-h-[32px] px-1.5 sm:px-0 sm:pl-1 text-xs font-semibold text-[#6B7280] hover:text-[#E11D2E] flex items-center gap-0.5 transition-colors whitespace-nowrap active:scale-[0.97]"
+              className="group/explore min-h-[32px] px-1.5 sm:px-0 sm:pl-1 text-xs font-semibold text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#E11D2E] dark:hover:text-[#ff6b6b] flex items-center gap-0.5 transition-colors whitespace-nowrap active:scale-[0.97]"
             >
               <span>{exploreLabel}</span>
               <ChevronRight className="w-3.5 h-3.5 shrink-0 transition-transform group-hover/explore:translate-x-0.5" />
@@ -190,12 +190,12 @@ const MediaCarouselRowComponent: React.FC<MediaCarouselRowProps> = ({
                 key={item.id}
                 className="snap-start shrink-0 flex items-end w-[162px] min-[380px]:w-[178px] sm:w-[215px] md:w-[235px] lg:w-[250px] group/top10"
               >
-                {/* Sculpted Top 10 Rank Numeral (Readable on Light Surface) */}
+                {/* Sculpted Top 10 Rank Numeral */}
                 <div
                   aria-hidden="true"
-                  className="select-none font-['Plus_Jakarta_Sans'] font-black text-4xl min-[380px]:text-5xl sm:text-7xl lg:text-8xl leading-none tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-[#111827]/90 via-[#374151]/55 to-[#E11D2E]/25 pr-0.5 sm:pr-1.5 pb-6 shrink-0"
+                  className="select-none font-['Plus_Jakarta_Sans'] font-black text-4xl min-[380px]:text-5xl sm:text-7xl lg:text-8xl leading-none tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-[#111827]/90 via-[#374151]/55 to-[#E11D2E]/25 dark:from-white/90 dark:via-zinc-400/55 dark:to-[#E11D2E]/35 pr-0.5 sm:pr-1.5 pb-6 shrink-0"
                   style={{
-                    WebkitTextStroke: '1px rgba(17, 24, 39, 0.25)',
+                    WebkitTextStroke: '1px rgba(128, 128, 140, 0.28)',
                   }}
                 >
                   {rankNum}

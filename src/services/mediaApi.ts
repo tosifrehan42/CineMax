@@ -1533,6 +1533,181 @@ export async function fetchTitleDetails(
   return fallbackResult;
 }
 
+export async function fetchTitleByDeepLink(
+  mediaType: 'movie' | 'tv',
+  rawId: string,
+  tmdbId: number | null
+): Promise<MediaItem | null> {
+  const lookupId = tmdbId !== null ? `tmdb-${mediaType}-${tmdbId}` : rawId;
+  const cacheKey = `${mediaType}:${lookupId}`;
+
+  // 1. In-memory cache hit
+  const cached = clientTitleDetailsCache.get(cacheKey);
+  if (
+    cached?.data?.item?.title &&
+    Date.now() - cached.timestamp < CLIENT_TITLE_DETAILS_CACHE_TTL_MS
+  ) {
+    return cached.data.item;
+  }
+
+  // 2. Local curated seed / anchor catalog hit (matches canonical TMDB identity too)
+  const localPool = [...MEDIA_ITEMS, ...EXTRA_ANCHOR_ITEMS];
+  const localHit = localPool.find((item) => {
+    if (item.id === lookupId || item.id === rawId) return true;
+    if (tmdbId !== null) {
+      const canonical = extractCanonicalTmdbIdentity(item.id, item.type);
+      return Boolean(
+        canonical &&
+          canonical.mediaType === mediaType &&
+          canonical.tmdbId === tmdbId
+      );
+    }
+    return false;
+  });
+  if (localHit) {
+    return localHit;
+  }
+
+  // 3. Offline saved title details cache
+  const offlineSaved = getOfflineTitleDetails(mediaType, lookupId);
+  if (offlineSaved?.item?.title) {
+    clientTitleDetailsCache.set(cacheKey, {
+      timestamp: Date.now(),
+      data: offlineSaved,
+    });
+    return offlineSaved.item;
+  }
+
+  // 4. Backend proxy detail endpoint (/api/title/:type/:id)
+  const apiResult = await fetchApiJson<{ item: MediaItem; similar: MediaItem[] }>(
+    `/api/title/${mediaType}/${encodeURIComponent(lookupId)}`
+  );
+  if (apiResult?.item?.title) {
+    clientTitleDetailsCache.set(cacheKey, {
+      timestamp: Date.now(),
+      data: apiResult,
+    });
+    saveOfflineTitleDetails(mediaType, lookupId, apiResult);
+    return apiResult.item;
+  }
+
+  // 5. Direct TMDB lookup when configured on static hosts (e.g. GitHub Pages)
+  if (CLIENT_TMDB_API_KEY && tmdbId !== null) {
+    try {
+      const detail = await fetchClientTmdbJson<any>(`/${mediaType}/${tmdbId}`, {
+        append_to_response: 'credits,recommendations,watch/providers',
+      });
+      if (detail && detail.id && (detail.title || detail.name)) {
+        const genres: string[] = Array.isArray(detail.genres)
+          ? Array.from(
+              new Set(
+                detail.genres
+                  .map((g: any) => normalizeGenreName(g?.name || ''))
+                  .filter(Boolean)
+              )
+            )
+          : ['Drama'];
+        const rawDate = String(detail.release_date || detail.first_air_date || '');
+        const parsedYear = parseInt(rawDate.slice(0, 4), 10);
+        const palette = PALETTES[hashString(String(detail.id)) % PALETTES.length];
+        const validSeasons: SeasonSummary[] =
+          mediaType === 'tv' && Array.isArray(detail.seasons)
+            ? detail.seasons
+                .filter(
+                  (s: any) =>
+                    typeof s?.season_number === 'number' &&
+                    s.season_number >= 1 &&
+                    Number(s.episode_count || 0) > 0
+                )
+                .map((s: any) => ({
+                  seasonNumber: s.season_number,
+                  name: s.name || `Season ${s.season_number}`,
+                  episodeCount: Number(s.episode_count || 0),
+                  airDate: s.air_date || undefined,
+                }))
+            : [];
+        const crew: any[] = detail?.credits?.crew || [];
+        const directorObj =
+          crew.find((c) => c.job === 'Director') ||
+          (Array.isArray(detail?.created_by) && detail.created_by[0]);
+        const cast: CastMember[] = Array.isArray(detail?.credits?.cast)
+          ? detail.credits.cast.slice(0, 6).map((c: any) => ({
+              name: c.name,
+              role: c.character || 'Principal Role',
+            }))
+          : [];
+        const watchProviders = normalizeTmdbWatchProviders(
+          detail?.['watch/providers'],
+          mediaType,
+          tmdbId,
+          'IN'
+        );
+        const voteCountNum = Number(detail.vote_count || 0);
+        const formattedVotes =
+          voteCountNum >= 1000
+            ? `${Math.round(voteCountNum / 100) / 10}k`
+            : String(voteCountNum);
+
+        const mappedItem: MediaItem = {
+          id: `tmdb-${mediaType}-${tmdbId}`,
+          title: String(detail.title || detail.name),
+          originalTitle: detail.original_title || detail.original_name || undefined,
+          type: mediaType,
+          year: Number.isFinite(parsedYear) ? parsedYear : 0,
+          runtime:
+            mediaType === 'movie' && typeof detail.runtime === 'number' && detail.runtime > 0
+              ? `${Math.floor(detail.runtime / 60)}h ${detail.runtime % 60}m`
+              : undefined,
+          seasons:
+            mediaType === 'tv' && validSeasons.length > 0
+              ? typeof detail.number_of_seasons === 'number' && detail.number_of_seasons > 0
+                ? detail.number_of_seasons
+                : validSeasons.length
+              : undefined,
+          totalEpisodes:
+            mediaType === 'tv' && validSeasons.length > 0
+              ? validSeasons.reduce((acc, s) => acc + s.episodeCount, 0)
+              : undefined,
+          seasonsList: validSeasons.length > 0 ? validSeasons : undefined,
+          genres: genres.length > 0 ? genres : ['Drama'],
+          rating:
+            typeof detail.vote_average === 'number' && detail.vote_average > 0
+              ? Number(detail.vote_average.toFixed(1))
+              : 0,
+          voteCount: formattedVotes,
+          synopsis: String(detail.overview || 'No synopsis available.'),
+          tagline: String(detail.tagline || ''),
+          director: directorObj?.name || (mediaType === 'tv' ? 'Creator' : 'Director'),
+          cast,
+          moods: deriveMoodsFromGenres(genres),
+          contentRating: mediaType === 'tv' ? 'TV-MA' : 'PG-13',
+          streamOn: Array.from(new Set(watchProviders.offers.map((o) => o.providerName))),
+          watchProviders,
+          themeColor: palette.themeColor,
+          posterUrl: detail.poster_path ? `${TMDB_IMAGE_W500}${detail.poster_path}` : '',
+          backdropUrl: detail.backdrop_path ? `${TMDB_IMAGE_W1280}${detail.backdrop_path}` : '',
+          language: detail.original_language || undefined,
+          posterVisual: {
+            bgFrom: palette.bgFrom,
+            bgTo: palette.bgTo,
+            accent: palette.accent,
+            iconType: palette.iconType,
+          },
+        };
+
+        const payload = { item: mappedItem, similar: [] };
+        clientTitleDetailsCache.set(cacheKey, { timestamp: Date.now(), data: payload });
+        saveOfflineTitleDetails(mediaType, mappedItem.id, payload);
+        return mappedItem;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
 export async function fetchTvSeasonEpisodes(
   mediaId: string,
   seasonNumber: number,
