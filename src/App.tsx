@@ -224,6 +224,16 @@ export default function App() {
   const hasVerifiedInMemoryForUserRef = useRef<string | null>(null);
   const lastLoadedCloudUserIdRef = useRef<string | null>(null);
   const activeAuthUserIdRef = useRef<string | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollContentToTop = useCallback((top = 0) => {
+    const el = mainScrollRef.current;
+    if (el && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      el.scrollTo({ top, behavior: 'smooth' });
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  }, []);
 
   const navigateToTab = useCallback((tab: TabView, hubMode?: HomeHubMode) => {
     setCurrentTab(tab);
@@ -1770,24 +1780,24 @@ export default function App() {
     setDiscoverInitialGenre('All');
     setDiscoverInitialCategory('discover');
     setCurrentTab('discover');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    scrollContentToTop(0);
+  }, [scrollContentToTop]);
 
   const handleExploreCategory = useCallback((category: CatalogueCategory) => {
     setDiscoverInitialCategory(category);
     setDiscoverInitialMood('all');
     setDiscoverInitialGenre('All');
     setCurrentTab('discover');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    scrollContentToTop(0);
+  }, [scrollContentToTop]);
 
   const handleExploreGenre = useCallback((genre: string) => {
     setDiscoverInitialGenre(genre);
     setDiscoverInitialCategory('discover');
     setDiscoverInitialMood('all');
     setCurrentTab('discover');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+    scrollContentToTop(0);
+  }, [scrollContentToTop]);
 
   const handleSelectMedia = useCallback((media: MediaItem) => {
     setSelectedMedia(media);
@@ -1807,9 +1817,9 @@ export default function App() {
   const handleNavbarTabChange = useCallback(
     (tab: TabView, hubMode?: HomeHubMode) => {
       navigateToTab(tab, hubMode);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollContentToTop(0);
     },
-    [navigateToTab]
+    [navigateToTab, scrollContentToTop]
   );
 
   const handleOpenSurprise = useCallback(() => {
@@ -1822,8 +1832,8 @@ export default function App() {
 
   const handleOpenEstimatorFromDiscover = useCallback(() => {
     navigateToTab('estimator');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigateToTab]);
+    scrollContentToTop(0);
+  }, [navigateToTab, scrollContentToTop]);
 
   const handleNavigateDiscover = useCallback(() => {
     setCurrentTab('discover');
@@ -1862,8 +1872,8 @@ export default function App() {
 
   const handleOpenAdminTab = useCallback(() => {
     navigateToTab('admin');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigateToTab]);
+    scrollContentToTop(0);
+  }, [navigateToTab, scrollContentToTop]);
 
   const upcomingNotifications = useMemo(() => {
     return knownMedia
@@ -2060,9 +2070,9 @@ export default function App() {
   }
 
   return (
-    <div className="cm-min-h-dvh cm-light-canvas text-[#111827] font-['Plus_Jakarta_Sans'] overflow-x-clip lg:px-5 lg:py-5 pb-[calc(env(safe-area-inset-bottom,0px)+5.2rem)] lg:pb-5">
+    <div className="cm-min-h-dvh lg:h-dvh lg:overflow-hidden cm-light-canvas text-[#111827] font-['Plus_Jakarta_Sans'] overflow-x-clip lg:p-3 xl:p-4 pb-[calc(env(safe-area-inset-bottom,0px)+5.2rem)] lg:pb-3 xl:pb-4">
       {/* Main Crisp White Rounded Application Shell */}
-      <div className="w-full max-w-[1520px] mx-auto cm-light-shell lg:rounded-[30px] overflow-x-clip flex flex-col lg:flex-row lg:p-4 lg:gap-4 min-h-dvh lg:min-h-[calc(100dvh-2.5rem)]">
+      <div className="w-full max-w-[1520px] mx-auto cm-light-shell lg:rounded-[30px] overflow-x-clip lg:overflow-hidden flex flex-col lg:flex-row lg:p-4 lg:gap-4 min-h-dvh lg:min-h-0 lg:h-full lg:max-h-full">
         {/* Desktop Left White Vertical Sidebar (Branding, Primary Links, Tools, Continue Watching) */}
         <DesktopSidebar
           currentTab={currentTab}
@@ -2080,8 +2090,8 @@ export default function App() {
           onOpenAdmin={handleOpenAdminTab}
         />
 
-        {/* Right Primary Column: Horizontal Top Bar + Banner + Views + Footer */}
-        <div className="flex-1 min-w-0 flex flex-col">
+        {/* Right Primary Column: Pinned Horizontal Top Bar + Internal Scroll Pane */}
+        <div className="flex-1 min-w-0 lg:min-h-0 flex flex-col lg:overflow-hidden">
           {/* Responsive Horizontal Top Bar & Mobile Navigation */}
           <Navbar
             currentTab={currentTab}
@@ -2109,14 +2119,19 @@ export default function App() {
             continueWatchingItems={sidebarContinueWatching}
           />
 
-          {/* Subtle Offline Mode & Cloud Sync Status Banner */}
-          <OfflineStatusBanner
-            userId={authUser?.id}
-            watchlistCount={activeWatchlist.length}
-            onManualSync={handleManualSync}
-          />
+          {/* Desktop Internal Scroll Pane: Banner + Active View + Footer */}
+          <div
+            ref={mainScrollRef}
+            className="flex-1 lg:min-h-0 lg:overflow-y-auto cm-main-scroll flex flex-col lg:pb-3"
+          >
+            {/* Subtle Offline Mode & Cloud Sync Status Banner */}
+            <OfflineStatusBanner
+              userId={authUser?.id}
+              watchlistCount={activeWatchlist.length}
+              onManualSync={handleManualSync}
+            />
 
-          {/* Main View Area */}
+            {/* Main View Area */}
           <main className="flex-1 w-full px-3 min-[380px]:px-4 sm:px-6 pt-3 sm:pt-3.5">
             {currentTab === 'home' && (
               <HomeView
@@ -2159,6 +2174,7 @@ export default function App() {
               initialCategory={discoverInitialCategory}
               initialGenre={discoverInitialGenre}
               onRegisterMedia={handleRegisterMedia}
+              onScrollToTop={scrollContentToTop}
             />
           )}
 
@@ -2243,7 +2259,90 @@ export default function App() {
         </Suspense>
       </main>
 
-      {/* Global Modals & Overlays (Lazy Mounted when active) */}
+          {/* Clean Light Footer */}
+          <footer className="border-t border-[#E5E7EB] mt-auto">
+            <div className="px-4 sm:px-6 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280]">
+              <div className="flex items-center gap-2 text-center sm:text-left">
+                <div className="w-5 h-5 rounded-md bg-[#E11D2E] text-white flex items-center justify-center shrink-0">
+                  <Film className="w-3 h-3 stroke-[2.2]" />
+                </div>
+                <span className="font-['Outfit'] font-bold text-[#111827]">CineMax</span>
+                <span>· Discovery, Checklist &amp; Journal</span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-5">
+                <button
+                  onClick={() => {
+                    navigateToTab('home', 'all');
+                    scrollContentToTop(0);
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Home
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('home', 'movies');
+                    scrollContentToTop(0);
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Movies
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('home', 'series');
+                    scrollContentToTop(0);
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  TV Series
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('discover');
+                    scrollContentToTop(0);
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Explore
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('watchlist');
+                    scrollContentToTop(0);
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Favorites
+                </button>
+                <button
+                  onClick={() => {
+                    navigateToTab('estimator');
+                    scrollContentToTop(0);
+                  }}
+                  className="py-1 hover:text-[#111827] transition-colors"
+                >
+                  Size Tool
+                </button>
+                <button
+                  onClick={() => setIsSurpriseOpen(true)}
+                  className="py-1 text-[#E11D2E] font-semibold hover:text-[#C81525] transition-colors"
+                >
+                  Surprise Me
+                </button>
+              </div>
+
+              <div className="text-[#9CA3AF] font-mono text-[11px] tabular-nums">
+                © {new Date().getFullYear()} CineMax. All rights reserved.
+              </div>
+            </div>
+          </footer>
+          </div>
+        </div>
+      </div>
+
+      {/* Global Modals & Overlays (Mounted outside clipped rounded shell) */}
       <Suspense fallback={null}>
         <AnimatePresence>
           {selectedMedia && (
@@ -2278,11 +2377,14 @@ export default function App() {
                 setEstimatorInitialMedia(media);
                 setEstimatorInitialSeason(seasonNum);
                 setCurrentTab('estimator');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                scrollContentToTop(0);
               }}
             />
           )}
         </AnimatePresence>
+      </Suspense>
+
+      <Suspense fallback={null}>
 
         <AnimatePresence>
           {trailerMedia && (
@@ -2320,6 +2422,9 @@ export default function App() {
           )}
         </AnimatePresence>
 
+      </Suspense>
+
+      <Suspense fallback={null}>
         <AnimatePresence>
           {isSearchOpen && (
             <SearchOverlay
@@ -2327,11 +2432,17 @@ export default function App() {
               isOpen={isSearchOpen}
               onClose={() => setIsSearchOpen(false)}
               items={knownMedia}
-              onSelectMedia={handleSelectMedia}
+              onSelectMedia={(media) => {
+                setIsSearchOpen(false);
+                handleSelectMedia(media);
+              }}
               onRegisterMedia={handleRegisterMedia}
             />
           )}
         </AnimatePresence>
+      </Suspense>
+
+      <Suspense fallback={null}>
 
         <AnimatePresence>
           {isAuthModalOpen && (
@@ -2434,88 +2545,6 @@ export default function App() {
           )}
         </AnimatePresence>
       </Suspense>
-
-          {/* Clean Light Footer */}
-          <footer className="border-t border-[#E5E7EB] mt-auto">
-            <div className="px-4 sm:px-6 py-5 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B7280]">
-              <div className="flex items-center gap-2 text-center sm:text-left">
-                <div className="w-5 h-5 rounded-md bg-[#E11D2E] text-white flex items-center justify-center shrink-0">
-                  <Film className="w-3 h-3 stroke-[2.2]" />
-                </div>
-                <span className="font-['Outfit'] font-bold text-[#111827]">CineMax</span>
-                <span>· Discovery, Checklist &amp; Journal</span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-5">
-                <button
-                  onClick={() => {
-                    navigateToTab('home', 'all');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="py-1 hover:text-[#111827] transition-colors"
-                >
-                  Home
-                </button>
-                <button
-                  onClick={() => {
-                    navigateToTab('home', 'movies');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="py-1 hover:text-[#111827] transition-colors"
-                >
-                  Movies
-                </button>
-                <button
-                  onClick={() => {
-                    navigateToTab('home', 'series');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="py-1 hover:text-[#111827] transition-colors"
-                >
-                  TV Series
-                </button>
-                <button
-                  onClick={() => {
-                    navigateToTab('discover');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="py-1 hover:text-[#111827] transition-colors"
-                >
-                  Explore
-                </button>
-                <button
-                  onClick={() => {
-                    navigateToTab('watchlist');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="py-1 hover:text-[#111827] transition-colors"
-                >
-                  Favorites
-                </button>
-                <button
-                  onClick={() => {
-                    navigateToTab('estimator');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="py-1 hover:text-[#111827] transition-colors"
-                >
-                  Size Tool
-                </button>
-                <button
-                  onClick={() => setIsSurpriseOpen(true)}
-                  className="py-1 text-[#E11D2E] font-semibold hover:text-[#C81525] transition-colors"
-                >
-                  Surprise Me
-                </button>
-              </div>
-
-              <div className="text-[#9CA3AF] font-mono text-[11px] tabular-nums">
-                © {new Date().getFullYear()} CineMax. All rights reserved.
-              </div>
-            </div>
-          </footer>
-        </div>
-      </div>
     </div>
   );
 }

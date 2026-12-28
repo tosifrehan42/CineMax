@@ -396,7 +396,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-end sm:items-center justify-center p-1.5 sm:p-6"
+      className="fixed inset-0 z-[60] overflow-y-auto cm-glass-backdrop flex items-end sm:items-center justify-center p-1.5 sm:p-6"
     >
       {/* Background click dismiss */}
       <div className="fixed inset-0" onClick={onClose} />

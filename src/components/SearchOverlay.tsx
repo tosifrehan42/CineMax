@@ -57,16 +57,22 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchWarning, setSearchWarning] = useState<string | null>(null);
-  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
+  const hasSelectedRef = useRef(false);
   const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
+      hasSelectedRef.current = false;
+      setIsClosing(false);
+      const timer = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
+      return () => clearTimeout(timer);
     } else {
+      hasSelectedRef.current = false;
+      setIsClosing(false);
       setQuery('');
       setDebouncedQuery('');
       setError(null);
@@ -74,7 +80,6 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       setIsSmartMatching(false);
       setSmartResolution(null);
       setSmartMatched(false);
-      setIsInputFocused(false);
     }
   }, [isOpen]);
 
@@ -204,11 +209,30 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     setActiveIndex(-1);
   }, [results]);
 
+  const handleClose = useCallback(() => {
+    if (isClosing) return;
+    setIsClosing(true);
+    inputRef.current?.blur();
+    onClose();
+  }, [isClosing, onClose]);
+
+  const handleSelectItem = useCallback(
+    (item: MediaItem) => {
+      if (hasSelectedRef.current) return;
+      hasSelectedRef.current = true;
+      setIsClosing(true);
+      inputRef.current?.blur();
+      onSelectMedia(item);
+      onClose();
+    },
+    [onSelectMedia, onClose]
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        handleClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         setActiveIndex((prev) => (results.length > 0 ? (prev + 1) % results.length : -1));
@@ -219,13 +243,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         );
       } else if (e.key === 'Enter' && activeIndex >= 0 && results[activeIndex]) {
         e.preventDefault();
-        onClose();
-        onSelectMedia(results[activeIndex]);
+        handleSelectItem(results[activeIndex]);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, results, activeIndex, onSelectMedia]);
+  }, [isOpen, handleClose, handleSelectItem, results, activeIndex]);
 
   if (!isOpen) return null;
 
@@ -241,9 +264,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-start justify-center pt-[max(env(safe-area-inset-top,0px),0.5rem)] sm:pt-24 px-2 sm:px-4 pb-2"
+      className={`fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-start justify-center pt-[max(env(safe-area-inset-top,0px),0.5rem)] sm:pt-24 px-2 sm:px-4 pb-2 ${
+        isClosing || !isOpen ? 'pointer-events-none' : ''
+      }`}
     >
-      <div className="fixed inset-0" onClick={onClose} />
+      <div className="fixed inset-0" onClick={handleClose} />
 
       <motion.div
         variants={
@@ -260,27 +285,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       >
         {/* Search Bar Input */}
         <div
-          className={`flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 sm:py-4 border-b cm-glass-subbar transition-colors duration-200 ${
-            isInputFocused
-              ? 'border-[#E11D2E]/45 shadow-[inset_0_-1px_0_rgba(225, 29, 46,0.3)]'
-              : 'border-[#E5E7EB]'
-          }`}
+          className="group/search flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2.5 sm:py-4 border-b border-[#E5E7EB] focus-within:border-[#E11D2E]/45 focus-within:shadow-[inset_0_-1px_0_rgba(225,29,46,0.3)] cm-glass-subbar transition-colors duration-200"
         >
           {showBusy ? (
             <Loader2 className="w-5 h-5 text-[#E11D2E] animate-spin shrink-0" />
           ) : (
             <Search
-              className={`w-5 h-5 shrink-0 transition-transform duration-200 ${
-                isInputFocused ? 'text-[#C81827] scale-105' : 'text-[#E11D2E]'
-              }`}
+              className="w-5 h-5 shrink-0 text-[#E11D2E] group-focus-within/search:text-[#C81827] group-focus-within/search:scale-105 transition-transform duration-200"
             />
           )}
           <input
             ref={inputRef}
             type="text"
             value={query}
-            onFocus={() => setIsInputFocused(true)}
-            onBlur={() => setIsInputFocused(false)}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search movies, series, cast..."
             className="w-full min-h-[38px] bg-transparent text-[#111827] placeholder:text-[#6B7280] text-sm focus:outline-none min-w-0"
@@ -310,7 +327,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
           )}
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close search"
             className="sm:hidden min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-[#E11D2E] hover:text-[#C81827] rounded-lg cm-glass-control flex items-center justify-center shrink-0"
           >
@@ -451,14 +468,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                   idx === 0;
 
                 return (
-                  <div
+                  <button
                     key={item.id}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onClick={() => {
-                      onClose();
-                      onSelectMedia(item);
+                    type="button"
+                    onMouseEnter={() => {
+                      if (
+                        typeof window !== 'undefined' &&
+                        window.matchMedia('(hover: hover) and (pointer: fine)').matches
+                      ) {
+                        setActiveIndex(idx);
+                      }
                     }}
-                    className={`group flex items-center justify-between p-2.5 sm:p-3 rounded-xl cursor-pointer transition-colors ${
+                    onClick={() => handleSelectItem(item)}
+                    className={`group w-full text-left flex items-center justify-between p-2.5 sm:p-3 rounded-xl cursor-pointer transition-colors ${
                       activeIndex === idx ? 'bg-[#ECEEF2]' : 'hover:bg-[#F3F4F6]'
                     }`}
                   >
@@ -513,7 +535,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                         }`}
                       />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
 

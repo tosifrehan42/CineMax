@@ -33,6 +33,7 @@ interface DiscoverViewProps {
   initialCategory?: CatalogueCategory;
   initialGenre?: string;
   onRegisterMedia?: (items: MediaItem[]) => void;
+  onScrollToTop?: (top?: number) => void;
 }
 
 const CATEGORY_TABS: Array<{ id: CatalogueCategory; label: string }> = [
@@ -98,6 +99,7 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
   initialCategory = 'discover',
   initialGenre = 'All',
   onRegisterMedia,
+  onScrollToTop,
 }) => {
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -276,7 +278,11 @@ const DiscoverViewComponent: React.FC<DiscoverViewProps> = ({
   const handleJumpToPage = (nextPage: number) => {
     if (nextPage >= 1 && nextPage <= totalPages && !isLoading) {
       loadCataloguePage(nextPage, 'replace');
-      window.scrollTo({ top: 160, behavior: 'smooth' });
+      if (onScrollToTop) {
+        onScrollToTop(160);
+      } else {
+        window.scrollTo({ top: 160, behavior: 'smooth' });
+      }
     }
   };
 

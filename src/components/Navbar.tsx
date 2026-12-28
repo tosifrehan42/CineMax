@@ -184,7 +184,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
     return (
       <aside
         aria-label="Primary sidebar navigation"
-        className="hidden lg:flex flex-col w-[228px] xl:w-[244px] shrink-0 cm-light-sidebar rounded-[24px] p-5 sticky top-5 self-start max-h-[calc(100dvh-2.5rem)] overflow-y-auto cm-sidebar-scroll"
+        className="hidden lg:flex flex-col w-[228px] xl:w-[244px] shrink-0 cm-light-sidebar rounded-[24px] p-5 pb-6 lg:h-full lg:min-h-0 lg:overflow-y-auto cm-sidebar-scroll"
       >
         {/* Crisp Red Brand Wordmark */}
         <button
@@ -639,7 +639,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
   return (
     <>
       {/* ===== DESKTOP HORIZONTAL TOP BAR (Inside White Rounded Shell) ===== */}
-      <header className="hidden lg:flex items-center justify-between gap-4 px-6 pt-5 pb-3 shrink-0">
+      <header className="hidden lg:flex items-center justify-between gap-4 px-6 pt-5 pb-3 shrink-0 relative z-30">
         {/* Left: Rounded White Search Pill */}
         <button
           type="button"
