@@ -606,8 +606,8 @@
 /* Mobile compositor performance: keep sticky bars solid/light blur */
 @media (max-width: 767px) {
   .cm-glass-nav {
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     background-color: rgba(255, 255, 255, 0.96);
   }
   .dark .cm-glass-nav {
@@ -623,8 +623,13 @@
   }
 }
 
-/* Hide visible vertical right-edge scrollbar on mobile/tablet (< lg) while preserving smooth native scrolling */
+/* Hide visible vertical right-edge scrollbar and drop heavy full-screen modal scrim blur on mobile/tablet (< lg) */
 @media (max-width: 1023px) {
+  .cm-glass-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(9, 10, 14, 0.72);
+  }
   html,
   body {
     scrollbar-width: none;

@@ -23,6 +23,7 @@ import {
 interface HeroSpotlightProps {
   featuredItems: MediaItem[];
   hubMode?: HomeHubMode;
+  isPausedByOverlay?: boolean;
   isInWatchlist: (id: string) => boolean;
   onToggleWatchlist: (id: string) => void;
   onSelectMedia: (media: MediaItem) => void;
@@ -32,6 +33,7 @@ interface HeroSpotlightProps {
 const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
   featuredItems,
   hubMode = 'all',
+  isPausedByOverlay = false,
   isInWatchlist,
   onToggleWatchlist,
   onSelectMedia,
@@ -40,6 +42,9 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isInViewport, setIsInViewport] = useState(true);
+  const [isPageVisible, setIsPageVisible] = useState(() =>
+    typeof document === 'undefined' ? true : document.visibilityState !== 'hidden'
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
@@ -64,12 +69,29 @@ const HeroSpotlightComponent: React.FC<HeroSpotlightProps> = ({
   }, []);
 
   useEffect(() => {
-    if (featuredItems.length <= 1 || isPaused || !isInViewport) return;
+    if (typeof document === 'undefined') return;
+    const handleVisibilityChange = () => {
+      setIsPageVisible(document.visibilityState !== 'hidden');
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  useEffect(() => {
+    if (
+      featuredItems.length <= 1 ||
+      isPaused ||
+      isPausedByOverlay ||
+      !isInViewport ||
+      !isPageVisible
+    ) {
+      return;
+    }
     const timer = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % featuredItems.length);
     }, 8000);
     return () => clearInterval(timer);
-  }, [featuredItems.length, isPaused, isInViewport]);
+  }, [featuredItems.length, isPaused, isPausedByOverlay, isInViewport, isPageVisible]);
 
   if (!featuredItems || featuredItems.length === 0) return null;
 

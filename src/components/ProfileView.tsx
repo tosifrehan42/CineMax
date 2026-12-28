@@ -1,12 +1,18 @@
-import React, { useState, useRef, useEffect, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useMemo, Suspense } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   MediaItem,
   UserProfile,
+  WatchedEpisodeEntry,
   WatchHistoryEntry,
   WatchlistEntry,
 } from '../types';
 import { MediaPoster } from './MediaPoster';
+import { EmptyState } from './ui/EmptyState';
+import { FRANCHISE_COLLECTIONS } from '../data/franchiseData';
+import { JournalMap } from '../hooks/useJournal';
+import { getCanonicalMediaKey } from '../utils/mediaIntegrity';
+import { getTitleDeepLinkSlug } from '../utils/deepLinks';
 import {
   mobileModalOpacityVariants,
   modalBackdropVariants,
@@ -48,6 +54,10 @@ import {
   Sun,
   Moon,
   Monitor,
+  Layers,
+  CheckCircle2,
+  BarChart3,
+  NotebookPen,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 
@@ -86,6 +96,8 @@ interface ProfileViewProps {
   onRemoveAvatar?: () => Promise<{ error: string | null }>;
   onDeleteHistoryEntry?: (mediaId: string) => void;
   onOpenImportCompleted?: () => void;
+  watchedEpisodes?: WatchedEpisodeEntry[];
+  journalEntries?: JournalMap;
   allMedia: MediaItem[];
   onSelectMedia: (media: MediaItem) => void;
   onNavigateTab: (tab: 'discover' | 'watchlist') => void;
@@ -124,6 +136,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onRemoveAvatar,
   onDeleteHistoryEntry,
   onOpenImportCompleted,
+  watchedEpisodes = [],
+  journalEntries = {},
   allMedia,
   onSelectMedia,
   onNavigateTab,
@@ -388,25 +402,216 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       .filter(Boolean)
   ).size;
 
-  // Compute authentic Genre Taste DNA strictly from user's watched or saved titles (no fake fallback)
-  const userMediaPool: MediaItem[] =
-    combinedJournal.length > 0
-      ? combinedJournal.map((j) => j.media)
-      : watchlist
-          .map((w) => allMedia.find((m) => m.id === w.mediaId) || w.mediaSnapshot)
-          .filter((m): m is MediaItem => m !== undefined);
+  // Memoized Cinema Insights computation with strict divide-by-zero & NaN guards
+  const insights = useMemo(() => {
+    const mediaById = new Map<string, MediaItem>();
+    allMedia.forEach((m) => mediaById.set(m.id, m));
 
-  const genreCounts: Record<string, number> = {};
-  userMediaPool.forEach((m) => {
-    m.genres.forEach((g) => {
-      genreCounts[g] = (genreCounts[g] || 0) + 1;
+    const completedKeys = new Set<string>();
+    const completedMediaList: MediaItem[] = [];
+    const trackedIds = new Set<string>();
+
+    const seenCompletedIds = new Set<string>();
+    combinedJournal.forEach((j) => {
+      if (!j.media || seenCompletedIds.has(j.mediaId)) return;
+      seenCompletedIds.add(j.mediaId);
+      completedMediaList.push(j.media);
+      completedKeys.add(getCanonicalMediaKey(j.media));
+      trackedIds.add(j.mediaId);
     });
-  });
 
-  const sortedGenres = Object.entries(genreCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-  const totalGenreMentions = userMediaPool.length || 1;
+    const watchedMoviesCount = completedMediaList.filter((m) => m.type === 'movie').length;
+    const watchedSeriesCount = completedMediaList.filter((m) => m.type === 'tv').length;
+
+    // Estimated Watch Time: actual runtime where available, fallback 115m / movie, 45m / watched episode
+    let estMinutes = 0;
+    const episodeCountByMedia = new Map<string, number>();
+    watchedEpisodes.forEach((ep) => {
+      if (ep?.mediaId) {
+        episodeCountByMedia.set(ep.mediaId, (episodeCountByMedia.get(ep.mediaId) || 0) + 1);
+      }
+    });
+
+    completedMediaList.forEach((m) => {
+      if (m.type === 'movie') {
+        const parsed = m.runtime ? parseRuntimeMinutes(m) : 0;
+        estMinutes += parsed > 0 && parsed < 600 ? parsed : 115;
+      } else {
+        const loggedEps = episodeCountByMedia.get(m.id) || 0;
+        const totalEps = m.totalEpisodes || (m.seasons ? Math.max(1, m.seasons) * 8 : 0);
+        const epCount = loggedEps > 0 ? loggedEps : totalEps > 0 ? totalEps : 8;
+        estMinutes += epCount * 45;
+      }
+    });
+
+    // Include watched episodes from in-progress TV series not yet marked completed
+    episodeCountByMedia.forEach((count, mediaId) => {
+      if (!seenCompletedIds.has(mediaId) && count > 0) {
+        estMinutes += count * 45;
+      }
+    });
+
+    const safeMinutes = Number.isFinite(estMinutes) && estMinutes > 0 ? Math.round(estMinutes) : 0;
+    const estHours = Math.floor(safeMinutes / 60);
+    const estRemMins = safeMinutes % 60;
+    const estWatchTimeLabel =
+      safeMinutes === 0
+        ? '0h'
+        : estHours > 0
+        ? estRemMins > 0
+          ? `${estHours}h ${estRemMins}m`
+          : `${estHours} hrs`
+        : `${estRemMins}m`;
+
+    // Merge ratings & notes across watchlist, history, and dedicated journal store
+    const mergedBySlug = new Map<
+      string,
+      {
+        media: MediaItem;
+        rating: number;
+        note: string;
+        updatedAt: string;
+      }
+    >();
+
+    const upsertMerged = (
+      media: MediaItem | undefined,
+      rating: number | undefined,
+      note: string | undefined,
+      updatedAt: string | undefined
+    ) => {
+      if (!media) return;
+      const slug = getTitleDeepLinkSlug(media);
+      const existing = mergedBySlug.get(slug);
+      const validRating =
+        rating && Number.isFinite(rating) && rating >= 1 && rating <= 10
+          ? Math.round(rating)
+          : 0;
+      const cleanNote = (note || '').trim();
+      const ts = updatedAt || new Date(0).toISOString();
+
+      if (!existing) {
+        mergedBySlug.set(slug, {
+          media,
+          rating: validRating,
+          note: cleanNote,
+          updatedAt: ts,
+        });
+        return;
+      }
+
+      mergedBySlug.set(slug, {
+        media: existing.media || media,
+        rating: validRating > 0 ? validRating : existing.rating,
+        note: cleanNote || existing.note,
+        updatedAt:
+          new Date(ts).getTime() >= new Date(existing.updatedAt).getTime()
+            ? ts
+            : existing.updatedAt,
+      });
+    };
+
+    watchlist.forEach((w) => {
+      trackedIds.add(w.mediaId);
+      const m = mediaById.get(w.mediaId) || w.mediaSnapshot;
+      upsertMerged(m, w.personalRating, w.personalNotes, w.updatedAt || w.addedAt);
+    });
+
+    combinedJournal.forEach((j) => {
+      upsertMerged(j.media, j.personalRating, j.reviewNotes, j.watchedAt);
+    });
+
+    Object.values(journalEntries).forEach((je) => {
+      const m = mediaById.get(je.mediaId) || je.mediaSnapshot;
+      upsertMerged(m, je.rating, je.note, je.updatedAt);
+    });
+
+    const recentJournalEntries = Array.from(mergedBySlug.values())
+      .filter((entry) => entry.rating > 0 || entry.note.length > 0)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .slice(0, 5);
+
+    const ratedValues = Array.from(mergedBySlug.values())
+      .map((e) => e.rating)
+      .filter((r) => r > 0);
+    const avgRating =
+      ratedValues.length > 0
+        ? (ratedValues.reduce((sum, r) => sum + r, 0) / ratedValues.length).toFixed(1)
+        : null;
+
+    // Checklist completion percentage (divide-by-zero safe)
+    const activeChecklistTotal = watchlist.length;
+    const completedInChecklist = watchlist.filter((w) => w.status === 'completed').length;
+    const checklistPct =
+      activeChecklistTotal > 0
+        ? Math.min(100, Math.round((completedInChecklist / activeChecklistTotal) * 100))
+        : 0;
+
+    // Top 5 genres ranked strictly from real tracked/watched titles
+    const gMap: Record<string, number> = {};
+    const genrePool =
+      completedMediaList.length > 0
+        ? completedMediaList
+        : watchlist
+            .map((w) => mediaById.get(w.mediaId) || w.mediaSnapshot)
+            .filter((m): m is MediaItem => Boolean(m));
+    genrePool.forEach((m) => {
+      (m.genres || []).forEach((g) => {
+        if (g) gMap[g] = (gMap[g] || 0) + 1;
+      });
+    });
+    const topGenres = Object.entries(gMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    const topGenreDenom = genrePool.length > 0 ? genrePool.length : 1;
+
+    // Franchise / Saga completion matching canonical TMDB identities
+    const franchiseProgress = FRANCHISE_COLLECTIONS.map((col) => {
+      const total = col.items.length;
+      if (total === 0) return null;
+      const done = col.items.filter((item) =>
+        completedKeys.has(getCanonicalMediaKey(item))
+      ).length;
+      return {
+        id: col.id,
+        title: col.title,
+        done,
+        total,
+        pct: Math.min(100, Math.round((done / total) * 100)),
+        isComplete: done >= total,
+      };
+    })
+      .filter((f): f is NonNullable<typeof f> => f !== null && f.done > 0)
+      .sort((a, b) => b.pct - a.pct || b.done - a.done)
+      .slice(0, 4);
+
+    const hasAnyData =
+      completedMediaList.length > 0 ||
+      watchlist.length > 0 ||
+      recentJournalEntries.length > 0;
+
+    return {
+      hasAnyData,
+      completedCount: completedMediaList.length,
+      watchedMoviesCount,
+      watchedSeriesCount,
+      estWatchTimeLabel,
+      avgRating,
+      ratedCount: ratedValues.length,
+      activeChecklistTotal,
+      completedInChecklist,
+      checklistPct,
+      topGenres,
+      topGenreDenom,
+      userMediaPool: genrePool,
+      recentJournalEntries,
+      franchiseProgress,
+    };
+  }, [allMedia, combinedJournal, journalEntries, watchedEpisodes, watchlist]);
+
+  const totalGenreMentions = insights.topGenreDenom;
+  const sortedGenres = insights.topGenres;
+  const userMediaPool = insights.userMediaPool;
 
   // Compute real Director / Auteur Affinity from user's watched & saved titles
   const directorMap = new Map<string, { count: number; titles: string[] }>();
@@ -804,6 +1009,248 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               )}
             </div>
           </div>
+
+          {/* Executive-Minimal Cinema Insights Dashboard */}
+          <section className="space-y-4 overflow-x-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-['Outfit'] text-lg font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2 tracking-tight">
+                  <BarChart3 className="w-4 h-4 text-[#DC2626]" />
+                  <span>Cinema Insights</span>
+                </h2>
+                <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa] mt-0.5">
+                  Personal watch milestones, genre balance, franchise progress &amp; journal notes
+                </p>
+              </div>
+            </div>
+
+            {!insights.hasAnyData ? (
+              <EmptyState
+                icon={<Film className="w-5 h-5" />}
+                title="Your cinema stats will appear here"
+                description="Save titles to your Checklist, mark movies as Watched, or rate anything 1–10 to unlock your personal insights."
+                actionLabel="Explore Trending"
+                onAction={() => onNavigateTab('discover')}
+              />
+            ) : (
+              <div className="space-y-4">
+                {/* 4 Compact KPI Metric Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-4 rounded-2xl bg-white dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-[#6B7280] dark:text-[#a1a1aa]">
+                      <span className="truncate">Titles Watched</span>
+                      <Film className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                    </div>
+                    <div className="font-['Outfit'] text-2xl font-bold text-[#111827] dark:text-[#f4f4f5] tabular-nums leading-none">
+                      {insights.completedCount}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate tabular-nums">
+                      {insights.watchedMoviesCount}{' '}
+                      {insights.watchedMoviesCount === 1 ? 'Movie' : 'Movies'} ·{' '}
+                      {insights.watchedSeriesCount} Series
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-white dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-[#6B7280] dark:text-[#a1a1aa]">
+                      <span className="truncate">Est. Watch Time</span>
+                      <Clock className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                    </div>
+                    <div className="font-['Outfit'] text-2xl font-bold text-[#111827] dark:text-[#f4f4f5] tabular-nums leading-none">
+                      {insights.estWatchTimeLabel}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate">
+                      Est. from runtime &amp; episodes
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-white dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-[#6B7280] dark:text-[#a1a1aa]">
+                      <span className="truncate">Avg. Personal Rating</span>
+                      <Star className="w-3.5 h-3.5 text-[#DC2626] fill-[#DC2626] shrink-0" />
+                    </div>
+                    <div className="font-['Outfit'] text-2xl font-bold text-[#111827] dark:text-[#f4f4f5] tabular-nums leading-none">
+                      {insights.avgRating ? `${insights.avgRating} / 10` : '—'}
+                    </div>
+                    <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate tabular-nums">
+                      {insights.ratedCount > 0
+                        ? `Across ${insights.ratedCount} rated ${
+                            insights.ratedCount === 1 ? 'title' : 'titles'
+                          }`
+                        : 'Rate titles inside details'}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-white dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-1.5 min-w-0">
+                    <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-[#6B7280] dark:text-[#a1a1aa]">
+                      <span className="truncate">Checklist Progress</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#16a34a] dark:text-[#4ade80] shrink-0" />
+                    </div>
+                    <div className="font-['Outfit'] text-2xl font-bold text-[#111827] dark:text-[#f4f4f5] tabular-nums leading-none">
+                      {insights.checklistPct}%
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate tabular-nums">
+                        {insights.completedInChecklist}/{insights.activeChecklistTotal} completed
+                      </div>
+                      <div className="w-full h-1.5 bg-[#f4f4f5] dark:bg-white/10 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#DC2626] rounded-full transition-[width] duration-500 ease-out"
+                          style={{ width: `${insights.checklistPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2-Column Insights Row: Top Genres + Recent Journal & Franchise Progress */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Left: Top Genres */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-3.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-['Outfit'] text-sm sm:text-base font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-[#DC2626] shrink-0" />
+                        <span>Top Genres</span>
+                      </h3>
+                      <span className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate">
+                        {insights.completedCount > 0 ? 'Watched titles' : 'Tracked library'}
+                      </span>
+                    </div>
+
+                    {insights.topGenres.length === 0 ? (
+                      <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa] py-6 text-center">
+                        No genre data recorded yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {insights.topGenres.map(([genre, count]) => {
+                          const pct = Math.min(
+                            100,
+                            Math.round((count / insights.topGenreDenom) * 100)
+                          );
+                          return (
+                            <div key={genre} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs gap-2">
+                                <span className="font-medium text-[#111827] dark:text-[#f4f4f5] truncate">
+                                  {genre}
+                                </span>
+                                <span className="font-mono text-[11px] text-[#6B7280] dark:text-[#a1a1aa] tabular-nums shrink-0">
+                                  {count} {count === 1 ? 'title' : 'titles'}
+                                </span>
+                              </div>
+                              <div className="w-full h-2 bg-[#f4f4f5] dark:bg-white/[0.08] rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-gradient-to-r from-[#DC2626] to-[#f43f5e] rounded-full transition-[width] duration-500 ease-out"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right: Recent Journal & Ratings + Franchise Progress */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161820] border border-[#ECEEF2] dark:border-white/[0.08] space-y-4 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-['Outfit'] text-sm sm:text-base font-bold text-[#111827] dark:text-[#f4f4f5] flex items-center gap-2">
+                        <NotebookPen className="w-4 h-4 text-[#DC2626] shrink-0" />
+                        <span>Recent Journal &amp; Ratings</span>
+                      </h3>
+                      <span className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] tabular-nums">
+                        {insights.recentJournalEntries.length} recent
+                      </span>
+                    </div>
+
+                    {insights.recentJournalEntries.length === 0 ? (
+                      <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa] py-5 text-center leading-relaxed">
+                        Open any movie or series to give it a 1–10 score or jot down a private journal note.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {insights.recentJournalEntries.map((entry) => (
+                          <button
+                            key={getTitleDeepLinkSlug(entry.media)}
+                            type="button"
+                            onClick={() => onSelectMedia(entry.media)}
+                            className="w-full text-left flex items-center gap-3 p-2 rounded-xl bg-[#f8f8fa] dark:bg-[#1c1f2a] border border-[#ECEEF2] dark:border-white/[0.07] hover:border-[#DC2626]/35 dark:hover:border-[#DC2626]/45 transition-colors cursor-pointer group min-w-0"
+                          >
+                            <div className="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-[#E5E7EB] dark:border-white/10">
+                              <MediaPoster media={entry.media} aspect="poster" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-[#111827] dark:text-[#f4f4f5] group-hover:text-[#DC2626] dark:group-hover:text-[#fb7185] truncate transition-colors">
+                                  {entry.media.title}
+                                </span>
+                                {entry.rating > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-[#DC2626]/10 dark:bg-[#DC2626]/20 text-[10px] font-mono font-bold text-[#DC2626] dark:text-[#fca5a5] tabular-nums shrink-0">
+                                    ★ {entry.rating}/10
+                                  </span>
+                                )}
+                              </div>
+                              {entry.note ? (
+                                <p className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] truncate mt-0.5 italic">
+                                  “{entry.note}”
+                                </p>
+                              ) : (
+                                <p className="text-[11px] text-[#9CA3AF] dark:text-[#71717a] mt-0.5">
+                                  Rated without note
+                                </p>
+                              )}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Saga / Franchise Completion Strip */}
+                    {insights.franchiseProgress.length > 0 && (
+                      <div className="pt-3 border-t border-[#ECEEF2] dark:border-white/[0.08] space-y-2.5">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] dark:text-[#a1a1aa]">
+                          <Layers className="w-3.5 h-3.5 text-[#DC2626]" />
+                          <span>Saga &amp; Franchise Progress</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {insights.franchiseProgress.map((f) => (
+                            <div
+                              key={f.id}
+                              className="p-2.5 rounded-xl bg-[#f8f8fa] dark:bg-[#1c1f2a] border border-[#ECEEF2] dark:border-white/[0.07] space-y-1.5 min-w-0"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-[#111827] dark:text-[#f4f4f5] truncate">
+                                  {f.title}
+                                </span>
+                                {f.isComplete ? (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold shrink-0 tabular-nums">
+                                    <CheckCircle2 className="w-2.5 h-2.5" />
+                                    {f.done}/{f.total}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-mono text-[#6B7280] dark:text-[#a1a1aa] shrink-0 tabular-nums">
+                                    {f.done}/{f.total}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-full h-1.5 bg-[#e4e4e7] dark:bg-white/[0.1] rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+                                    f.isComplete ? 'bg-emerald-500' : 'bg-[#DC2626]'
+                                  }`}
+                                  style={{ width: `${f.pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
 
           {/* Two-Column Grid: Taste DNA & Viewing Journal */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8">

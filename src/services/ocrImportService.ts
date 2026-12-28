@@ -18,14 +18,8 @@ export interface OcrExtractionResult {
 
 const MAX_OCR_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
 
-// Reliable CDN paths for Tesseract worker, WASM core, and English traineddata
-// Works identically across Vite dev (/), GitHub Pages (/CineMax/), and Capacitor Android WebViews
-const TESSERACT_WORKER_CDN =
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js';
-const TESSERACT_CORE_CDN =
-  'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0';
-const TESSERACT_LANG_CDN =
-  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int';
+// Rely on tesseract.js v7's built-in version-matched CDN defaults for workerPath, corePath, and langPath
+// so the worker, WASM core, and traineddata stay locked to the installed package version.
 
 /**
  * Preprocesses an image file on an offscreen HTML5 Canvas to improve OCR readability
@@ -198,9 +192,6 @@ export async function extractTextFromImageWithOcr(
     const preparedInput = await preprocessImageForOcr(file);
 
     worker = await createWorker('eng', 1, {
-      workerPath: TESSERACT_WORKER_CDN,
-      corePath: TESSERACT_CORE_CDN,
-      langPath: TESSERACT_LANG_CDN,
       logger: (msg: any) => {
         if (!msg || typeof msg.progress !== 'number') return;
         const pct = Math.max(0, Math.min(100, Math.round(msg.progress * 100)));

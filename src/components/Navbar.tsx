@@ -376,6 +376,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = React.memo(
                           src={thumb}
                           alt={media.title}
                           loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />
@@ -663,6 +664,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                         src={thumb}
                         alt={item.title}
                         loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
@@ -1065,7 +1067,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               transition={{ duration: 0.18 }}
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
-              className="absolute inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px]"
+              className="absolute inset-0 bg-black/50 dark:bg-black/70"
             />
 
             {/* Slide-Over Panel */}
@@ -1079,7 +1081,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
               transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: CINEMATIC_EASE }}
-              className="relative w-[min(86vw,300px)] h-full bg-white dark:bg-[#14161e] shadow-2xl border-l border-[#E5E7EB] dark:border-white/10 flex flex-col pt-[calc(var(--cm-safe-top)+1.25rem)] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="relative w-[min(86vw,300px)] h-full bg-white dark:bg-[#14161e] shadow-2xl border-l border-[#E5E7EB] dark:border-white/10 flex flex-col pt-[calc(var(--cm-safe-top)+1.25rem)] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto overscroll-y-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               {/* Drawer Header */}
               <div className="flex items-center justify-between gap-3 mb-5 shrink-0">
@@ -1359,6 +1361,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
                                 src={thumb}
                                 alt={media.title}
                                 loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
                               />
@@ -1388,7 +1391,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
 
       {/* Mobile Notifications Sheet */}
       {notifOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-black/45 dark:bg-black/65 backdrop-blur-xs flex items-end p-3">
+        <div className="lg:hidden fixed inset-0 z-50 bg-black/50 dark:bg-black/70 flex items-end p-3 overscroll-y-contain">
           <div className="cm-view-enter w-full rounded-3xl bg-white dark:bg-[#161820] border border-[#E5E7EB] dark:border-white/10 shadow-2xl p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-[#111827] dark:text-[#f4f4f5]">Alerts &amp; Sync</h3>

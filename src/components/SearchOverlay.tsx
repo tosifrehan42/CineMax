@@ -52,7 +52,8 @@ const isFinePointerDevice = (): boolean =>
 const SpotlightPlaceholder: React.FC<{
   text: string;
   reducedMotion: boolean;
-}> = ({ text, reducedMotion }) => (
+  useDesktopBlur: boolean;
+}> = ({ text, reducedMotion, useDesktopBlur }) => (
   <div className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center overflow-hidden">
     <AnimatePresence mode="popLayout" initial={false}>
       <motion.span
@@ -60,19 +61,28 @@ const SpotlightPlaceholder: React.FC<{
         initial={
           reducedMotion
             ? { opacity: 0 }
-            : { opacity: 0, y: 10, filter: 'blur(5px)' }
+            : useDesktopBlur
+            ? { opacity: 0, y: 10, filter: 'blur(5px)' }
+            : { opacity: 0, y: 6 }
         }
         animate={
           reducedMotion
             ? { opacity: 1 }
-            : { opacity: 1, y: 0, filter: 'blur(0px)' }
+            : useDesktopBlur
+            ? { opacity: 1, y: 0, filter: 'blur(0px)' }
+            : { opacity: 1, y: 0 }
         }
         exit={
           reducedMotion
             ? { opacity: 0 }
-            : { opacity: 0, y: -10, filter: 'blur(5px)' }
+            : useDesktopBlur
+            ? { opacity: 0, y: -10, filter: 'blur(5px)' }
+            : { opacity: 0, y: -6 }
         }
-        transition={{ duration: reducedMotion ? 0.1 : 0.2, ease: 'easeOut' }}
+        transition={{
+          duration: reducedMotion ? 0.1 : useDesktopBlur ? 0.2 : 0.16,
+          ease: [0.22, 1, 0.36, 1],
+        }}
         className="block truncate text-lg sm:text-2xl font-normal tracking-tight text-[#71717A] dark:text-[#a1a1aa] select-none"
       >
         {text}
@@ -114,7 +124,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
   const hasSelectedRef = useRef(false);
-  const { prefersReducedMotion, canHoverDesktop } = useCinematicMotion();
+  const { prefersReducedMotion, canHoverDesktop, isCompactViewport } = useCinematicMotion();
+  const useDesktopSpotlight = canHoverDesktop && !isCompactViewport;
 
   useEffect(() => {
     if (isOpen) {
@@ -341,7 +352,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   );
 
   const showTray = query.trim().length > 0 || hasActivatedFilter;
-  const allowDesktopHover = canHoverDesktop;
+  const allowDesktopHover = useDesktopSpotlight;
   const showShortcutBubbles =
     allowDesktopHover && isBarHovered && !showTray && !isClosing && isOpen;
 
@@ -401,31 +412,33 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       exit={{ opacity: 0 }}
       transition={{ duration: prefersReducedMotion ? 0.08 : 0.2, ease: 'easeOut' }}
       onClick={handleClose}
-      className={`fixed inset-0 z-50 overflow-y-auto bg-black/25 dark:bg-black/60 backdrop-blur-sm flex items-start justify-center lg:items-center lg:justify-center pt-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+0.75rem)] px-3 pb-4 lg:pt-0 lg:px-6 ${
+      className={`fixed inset-0 z-50 overflow-y-auto bg-black/45 dark:bg-black/70 lg:bg-black/25 lg:dark:bg-black/60 lg:backdrop-blur-sm flex items-start justify-center lg:items-center lg:justify-center pt-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+0.75rem)] px-3 pb-4 lg:pt-0 lg:px-6 overscroll-y-contain ${
         isClosing || !isOpen ? 'pointer-events-none' : ''
       }`}
     >
-      {/* Hidden 0x0 SVG Liquid Blob Filter (Desktop Spotlight bar + shortcut bubbles only) */}
-      <svg
-        width="0"
-        height="0"
-        className="absolute pointer-events-none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <filter id="cm-spotlight-blob">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur" />
-            <feColorMatrix
-              in="blur"
-              mode="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -9"
-              result="blob"
-            />
-            <feBlend in="SourceGraphic" in2="blob" />
-          </filter>
-        </defs>
-      </svg>
+      {/* Hidden 0x0 SVG Liquid Blob Filter — Desktop fine-pointer Spotlight only (never mounted on mobile/touch) */}
+      {allowDesktopHover && !prefersReducedMotion && (
+        <svg
+          width="0"
+          height="0"
+          className="absolute pointer-events-none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <filter id="cm-spotlight-blob">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur" />
+              <feColorMatrix
+                in="blur"
+                mode="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -9"
+                result="blob"
+              />
+              <feBlend in="SourceGraphic" in2="blob" />
+            </filter>
+          </defs>
+        </svg>
+      )}
 
       {/* Spotlight Container */}
       <AnimatePresence mode="wait">
@@ -447,22 +460,30 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
           initial={
             prefersReducedMotion
               ? { opacity: 0 }
-              : { opacity: 0, filter: 'blur(20px)', scaleX: 1.3, scaleY: 1.1, y: -10 }
+              : allowDesktopHover
+              ? { opacity: 0, filter: 'blur(20px)', scaleX: 1.3, scaleY: 1.1, y: -10 }
+              : { opacity: 0, y: -12, scale: 0.96 }
           }
           animate={
             prefersReducedMotion
               ? { opacity: 1 }
-              : { opacity: 1, filter: 'blur(0px)', scaleX: 1, scaleY: 1, y: 0 }
+              : allowDesktopHover
+              ? { opacity: 1, filter: 'blur(0px)', scaleX: 1, scaleY: 1, y: 0 }
+              : { opacity: 1, y: 0, scale: 1 }
           }
           exit={
             prefersReducedMotion
               ? { opacity: 0 }
-              : { opacity: 0, filter: 'blur(20px)', scaleX: 1.3, scaleY: 1.1, y: 10 }
+              : allowDesktopHover
+              ? { opacity: 0, filter: 'blur(20px)', scaleX: 1.3, scaleY: 1.1, y: 10 }
+              : { opacity: 0, y: -8, scale: 0.97 }
           }
           transition={
             prefersReducedMotion
               ? { duration: 0.1 }
-              : { type: 'spring', stiffness: 550, damping: 50 }
+              : allowDesktopHover
+              ? { type: 'spring', stiffness: 550, damping: 50 }
+              : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
           }
           className="relative z-10 w-full max-w-2xl flex flex-col items-stretch"
         >
@@ -477,19 +498,19 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                   : undefined
               }
             >
-              {/* Main Morphing Spotlight Pill */}
+              {/* Main Morphing Spotlight Pill (layout spring on desktop only; avoids mobile keyboard resize thrash) */}
               <motion.div
-                layout={!prefersReducedMotion}
-                layoutId={prefersReducedMotion ? undefined : 'search-input-container'}
+                layout={!prefersReducedMotion && allowDesktopHover}
+                layoutId={!prefersReducedMotion && allowDesktopHover ? 'search-input-container' : undefined}
                 transition={{ duration: 0.5, type: 'spring', bounce: 0.2 }}
                 style={{ borderRadius: '30px' }}
-                className="relative z-10 w-full min-w-0 flex-1 bg-white/95 dark:bg-[#1a1c25]/95 backdrop-blur-xl border border-[#18181B]/10 dark:border-white/12 shadow-[0_24px_60px_-18px_rgba(15,23,42,0.28),0_4px_16px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.85),0_4px_20px_-4px_rgba(0,0,0,0.5)] overflow-hidden"
+                className="relative z-10 w-full min-w-0 flex-1 bg-white/95 dark:bg-[#1a1c25]/95 backdrop-blur-md lg:backdrop-blur-xl border border-[#18181B]/10 dark:border-white/12 shadow-[0_24px_60px_-18px_rgba(15,23,42,0.28),0_4px_16px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.85),0_4px_20px_-4px_rgba(0,0,0,0.5)] overflow-hidden"
               >
                 {/* Top 64px Input Bar */}
                 <div className="group/search flex items-center gap-3 px-5 h-16">
                   <motion.div
-                    layout={!prefersReducedMotion}
-                    layoutId={prefersReducedMotion ? undefined : 'search-icon'}
+                    layout={!prefersReducedMotion && allowDesktopHover}
+                    layoutId={!prefersReducedMotion && allowDesktopHover ? 'search-icon' : undefined}
                     className="shrink-0 flex items-center justify-center"
                   >
                     {showBusy && showTray ? (
@@ -510,6 +531,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       <SpotlightPlaceholder
                         text={placeholderText}
                         reducedMotion={prefersReducedMotion}
+                        useDesktopBlur={allowDesktopHover}
                       />
                     )}
                     <input
@@ -581,22 +603,30 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                       initial={
                         prefersReducedMotion
                           ? { opacity: 0 }
-                          : { opacity: 0, height: 0 }
+                          : allowDesktopHover
+                          ? { opacity: 0, height: 0 }
+                          : { opacity: 0, y: -6 }
                       }
                       animate={
                         prefersReducedMotion
                           ? { opacity: 1 }
-                          : { opacity: 1, height: 'auto' }
+                          : allowDesktopHover
+                          ? { opacity: 1, height: 'auto' }
+                          : { opacity: 1, y: 0 }
                       }
                       exit={
                         prefersReducedMotion
                           ? { opacity: 0 }
-                          : { opacity: 0, height: 0 }
+                          : allowDesktopHover
+                          ? { opacity: 0, height: 0 }
+                          : { opacity: 0, y: -4 }
                       }
                       transition={
                         prefersReducedMotion
                           ? { duration: 0.1 }
-                          : { type: 'spring', duration: 0.42, bounce: 0.12 }
+                          : allowDesktopHover
+                          ? { type: 'spring', duration: 0.42, bounce: 0.12 }
+                          : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
                       }
                       className="bg-neutral-100/95 dark:bg-[#12141b]/95 border-t border-black/10 dark:border-white/10 overflow-hidden"
                     >
@@ -749,12 +779,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                                   key={item.id}
                                   type="button"
                                   initial={
-                                    prefersReducedMotion ? false : { opacity: 0 }
+                                    prefersReducedMotion || !allowDesktopHover
+                                      ? false
+                                      : { opacity: 0 }
                                   }
                                   animate={{ opacity: 1 }}
                                   transition={
-                                    prefersReducedMotion
-                                      ? { duration: 0.05 }
+                                    prefersReducedMotion || !allowDesktopHover
+                                      ? { duration: 0.1 }
                                       : {
                                           duration: 0.2,
                                           ease: 'easeOut',
@@ -773,7 +805,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                                     }
                                   }}
                                   onClick={() => handleSelectItem(item)}
-                                  className={`group/card w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 cursor-pointer transition-all duration-150 ${
+                                  className={`group/card w-full text-left flex items-center justify-between gap-3 px-2.5 py-2 cursor-pointer transition-colors duration-150 ${
                                     isLastRow ? 'rounded-b-3xl rounded-t-2xl' : 'rounded-2xl'
                                   } ${
                                     isActive

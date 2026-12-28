@@ -235,6 +235,7 @@ export const reducedMotionVariants: Variants = {
 export interface MotionCapabilitySnapshot {
   prefersReducedMotion: boolean;
   isMobileViewport: boolean;
+  isCompactViewport: boolean;
   canHoverDesktop: boolean;
   canHover: boolean;
 }
@@ -242,6 +243,7 @@ export interface MotionCapabilitySnapshot {
 const SERVER_SNAPSHOT: MotionCapabilitySnapshot = {
   prefersReducedMotion: false,
   isMobileViewport: false,
+  isCompactViewport: false,
   canHoverDesktop: false,
   canHover: false,
 };
@@ -258,6 +260,7 @@ function computeSnapshot(): MotionCapabilitySnapshot {
     '(prefers-reduced-motion: reduce)'
   ).matches;
   const isMobileViewport = window.matchMedia('(max-width: 767px)').matches;
+  const isCompactViewport = window.matchMedia('(max-width: 1023px)').matches;
   const canHoverDesktop = window.matchMedia(
     '(hover: hover) and (pointer: fine)'
   ).matches;
@@ -267,6 +270,7 @@ function computeSnapshot(): MotionCapabilitySnapshot {
     storeInitialized &&
     currentSnapshot.prefersReducedMotion === prefersReducedMotion &&
     currentSnapshot.isMobileViewport === isMobileViewport &&
+    currentSnapshot.isCompactViewport === isCompactViewport &&
     currentSnapshot.canHoverDesktop === canHoverDesktop &&
     currentSnapshot.canHover === canHover
   ) {
@@ -276,6 +280,7 @@ function computeSnapshot(): MotionCapabilitySnapshot {
   currentSnapshot = {
     prefersReducedMotion,
     isMobileViewport,
+    isCompactViewport,
     canHoverDesktop,
     canHover,
   };
@@ -291,6 +296,7 @@ function initCapabilityStore(): void {
 
   const reducedMql = window.matchMedia('(prefers-reduced-motion: reduce)');
   const mobileMql = window.matchMedia('(max-width: 767px)');
+  const compactMql = window.matchMedia('(max-width: 1023px)');
   const hoverMql = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   const handleChange = () => {
@@ -303,6 +309,7 @@ function initCapabilityStore(): void {
 
   reducedMql.addEventListener('change', handleChange);
   mobileMql.addEventListener('change', handleChange);
+  compactMql.addEventListener('change', handleChange);
   hoverMql.addEventListener('change', handleChange);
 }
 

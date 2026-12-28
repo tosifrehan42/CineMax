@@ -10,6 +10,8 @@ import {
 import { MediaPoster } from './MediaPoster';
 import { PosterGridSkeleton } from './ui/Skeletons';
 import { EmptyState } from './ui/EmptyState';
+import { JournalMap } from '../hooks/useJournal';
+import { getTitleDeepLinkSlug } from '../utils/deepLinks';
 import {
   parseRuntimeMinutes,
   SUPABASE_SCHEMA_SQL,
@@ -33,6 +35,7 @@ import {
   CheckSquare,
   Square,
   SlidersHorizontal,
+  NotebookPen,
 } from 'lucide-react';
 
 interface WatchlistViewProps {
@@ -55,6 +58,7 @@ interface WatchlistViewProps {
   pendingLocalCount?: number;
   onImportLocalWatchlist?: () => void;
   onOpenImportCompleted?: () => void;
+  journalEntries?: JournalMap;
 }
 
 type SortOption = 'date_added' | 'title' | 'rating' | 'personal_rating';
@@ -79,6 +83,7 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
   pendingLocalCount = 0,
   onImportLocalWatchlist,
   onOpenImportCompleted,
+  journalEntries = {},
 }) => {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [mediaTypeFilter, setMediaTypeFilter] = useState<'all' | 'movie' | 'tv'>('all');
@@ -872,6 +877,45 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
                       {media.title}
                     </h4>
 
+                    {/* Subtle Personal Rating Pill & Private Journal Note Indicator */}
+                    {(() => {
+                      const jEntry =
+                        journalEntries[getTitleDeepLinkSlug(media)] ||
+                        journalEntries[`${media.type}-${media.id}`];
+                      const myScore =
+                        jEntry?.rating && jEntry.rating > 0
+                          ? jEntry.rating
+                          : entry.personalRating && entry.personalRating > 0
+                          ? entry.personalRating
+                          : 0;
+                      const hasNote = Boolean(
+                        (jEntry?.note && jEntry.note.trim()) ||
+                          (entry.personalNotes && entry.personalNotes.trim())
+                      );
+                      if (myScore === 0 && !hasNote) return null;
+                      return (
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          {myScore > 0 && (
+                            <span
+                              title={`Your score: ${myScore}/10`}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#DC2626]/10 dark:bg-[#DC2626]/20 border border-[#DC2626]/20 dark:border-[#DC2626]/35 text-[10px] font-mono font-bold text-[#DC2626] dark:text-[#fca5a5] tabular-nums"
+                            >
+                              ★ {myScore}
+                            </span>
+                          )}
+                          {hasNote && (
+                            <span
+                              title="Journal note saved"
+                              aria-label="Journal note saved"
+                              className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-white dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/[0.1] text-[#6B7280] dark:text-[#a1a1aa]"
+                            >
+                              <NotebookPen className="w-3 h-3" />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
+
                     {/* TV Episode Progress Pill / Action */}
                     {media.type === 'tv' && (
                       <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#6B7280] dark:text-[#a1a1aa]">
@@ -1040,7 +1084,31 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
                     </td>
 
                     <td className="py-3 px-4 font-mono text-[#C81827] dark:text-[#fb7185] tabular-nums">
-                      {entry.personalRating ? `${entry.personalRating} / 10 ★` : '—'}
+                      {(() => {
+                        const jEntry =
+                          journalEntries[getTitleDeepLinkSlug(media)] ||
+                          journalEntries[`${media.type}-${media.id}`];
+                        const myScore =
+                          jEntry?.rating && jEntry.rating > 0
+                            ? jEntry.rating
+                            : entry.personalRating && entry.personalRating > 0
+                            ? entry.personalRating
+                            : 0;
+                        const hasNote = Boolean(
+                          (jEntry?.note && jEntry.note.trim()) ||
+                            (entry.personalNotes && entry.personalNotes.trim())
+                        );
+                        return (
+                          <div className="inline-flex items-center gap-1.5">
+                            <span>{myScore > 0 ? `${myScore} / 10 ★` : '—'}</span>
+                            {hasNote && (
+                              <span title="Journal note saved" aria-label="Journal note saved">
+                                <NotebookPen className="w-3.5 h-3.5 text-[#6B7280] dark:text-[#a1a1aa]" />
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="py-3 px-4 text-right">

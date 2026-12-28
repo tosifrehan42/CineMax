@@ -210,7 +210,7 @@ export const TrailerModal: React.FC<TrailerModalProps> = ({ media, onClose }) =>
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-center justify-center p-3 sm:p-6 md:p-8"
+      className="fixed inset-0 z-[70] overflow-y-auto cm-glass-backdrop flex items-center justify-center pt-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+0.75rem)] px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] sm:p-6 md:p-8"
       role="dialog"
       aria-modal="true"
       aria-label={`${media.title} Trailer`}

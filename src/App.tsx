@@ -57,6 +57,7 @@ import { HomeView } from './components/HomeView';
 import { AuthScreen, AuthScreenMode } from './components/AuthScreen';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { useToast } from './components/ui/ToastProvider';
+import { useJournal } from './hooks/useJournal';
 import {
   getAllOfflineViewedMediaItems,
   getCloudUserOfflineSnapshot,
@@ -903,6 +904,15 @@ export default function App() {
     setAdminAccessState('denied');
   }, [authUserId]);
 
+  const {
+    entries: journalEntries,
+    getEntry: getJournalEntry,
+    setRating: setJournalRating,
+    setNote: setJournalNote,
+  } = useJournal(authUserId);
+
+  const selectedJournalEntry = selectedMedia ? getJournalEntry(selectedMedia) : undefined;
+
   const showAdminTab = shouldShowAdminTab({
     isAuthenticated,
     userId: authUserId,
@@ -995,23 +1005,7 @@ export default function App() {
           setOnlinePlaybackTarget(null);
           return;
         }
-        // Priority 2: DetailModal (z-[60])
-        if (selectedMediaRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          handleCloseDetailModal();
-          return;
-        }
-        // Priority 3: SearchOverlay (z-50)
-        if (isSearchOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          setIsSearchOpen(false);
-          return;
-        }
-        // Priority 4: Active Tool / Trailer / Auth Modals (z-50)
+        // Priority 2: TrailerModal & AuthModal (z-[70]) — above DetailModal (z-[60])
         if (trailerMedia) {
           e.preventDefault();
           e.stopPropagation();
@@ -1019,6 +1013,30 @@ export default function App() {
           setTrailerMedia(null);
           return;
         }
+        if (isAuthModalOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setIsAuthModalOpen(false);
+          return;
+        }
+        // Priority 3: DetailModal (z-[60])
+        if (selectedMediaRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          handleCloseDetailModal();
+          return;
+        }
+        // Priority 4: SearchOverlay (z-50)
+        if (isSearchOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          setIsSearchOpen(false);
+          return;
+        }
+        // Priority 5: Active Sidebar Tool Modals (z-50)
         if (isSurpriseOpen) {
           e.preventDefault();
           e.stopPropagation();
@@ -1032,13 +1050,6 @@ export default function App() {
         }
         if (isChangePasswordModalOpen) {
           // Defer to ChangePasswordModal's internal submitting Escape guard
-          return;
-        }
-        if (isAuthModalOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          setIsAuthModalOpen(false);
           return;
         }
         // Priority 5: Header notifications dropdown (Navbar handles its own drawer/menus if open)
@@ -2535,6 +2546,17 @@ export default function App() {
                 initialItems={MEDIA_ITEMS}
                 allMedia={knownMedia}
                 hubMode={homeHubMode}
+                isOverlayOpen={Boolean(
+                  isSearchOpen ||
+                    selectedMedia ||
+                    trailerMedia ||
+                    onlinePlaybackTarget ||
+                    isSurpriseOpen ||
+                    isImportCompletedModalOpen ||
+                    isAuthModalOpen ||
+                    isChangePasswordModalOpen ||
+                    notificationsOpen
+                )}
                 watchlist={activeWatchlist}
                 watchedEpisodes={activeWatchedEpisodes}
                 watchHistory={effectiveWatchHistory}
@@ -2595,6 +2617,7 @@ export default function App() {
               pendingLocalCount={pendingLocalItems.length}
               onImportLocalWatchlist={handleImportLocalWatchlist}
               onOpenImportCompleted={handleOpenImportCompleted}
+              journalEntries={journalEntries}
             />
           )}
 
@@ -2628,6 +2651,8 @@ export default function App() {
               onRemoveAvatar={handleRemoveAvatar}
               onDeleteHistoryEntry={handleDeleteHistoryEntry}
               onOpenImportCompleted={handleOpenImportCompleted}
+              watchedEpisodes={activeWatchedEpisodes}
+              journalEntries={journalEntries}
               allMedia={knownMedia}
               onSelectMedia={handleSelectMedia}
               onNavigateTab={navigateToTab}
@@ -2752,16 +2777,22 @@ export default function App() {
               isFavourite={Boolean(selectedWatchlistEntry?.isFavourite)}
               watchlistStatus={selectedWatchlistEntry?.status}
               personalRating={
-                selectedWatchlistEntry?.personalRating || selectedHistoryEntry?.personalRating
+                selectedJournalEntry?.rating ||
+                selectedWatchlistEntry?.personalRating ||
+                selectedHistoryEntry?.personalRating
               }
               personalNotes={
-                selectedWatchlistEntry?.personalNotes || selectedHistoryEntry?.reviewNotes
+                selectedJournalEntry?.note ||
+                selectedWatchlistEntry?.personalNotes ||
+                selectedHistoryEntry?.reviewNotes
               }
               watchedAtDate={selectedHistoryEntry?.watchedAt || selectedWatchlistEntry?.updatedAt}
               onToggleWatchlist={handleToggleWatchlist}
               onRemoveFromWatchlist={handleRemoveFromWatchlist}
               onToggleFavourite={handleToggleFavourite}
               onUpdateWatchlistDetails={handleUpdateWatchlistDetails}
+              onSetJournalRating={setJournalRating}
+              onSaveJournalNote={setJournalNote}
               watchedEpisodes={activeWatchedEpisodes}
               onToggleEpisodeWatched={handleToggleEpisodeWatched}
               onToggleSeasonWatched={handleToggleSeasonWatched}
@@ -2783,7 +2814,6 @@ export default function App() {
       </Suspense>
 
       <Suspense fallback={null}>
-
         <AnimatePresence>
           {trailerMedia && (
             <TrailerModal
@@ -2793,7 +2823,9 @@ export default function App() {
             />
           )}
         </AnimatePresence>
+      </Suspense>
 
+      <Suspense fallback={null}>
         <AnimatePresence>
           {onlinePlaybackTarget && (
             <OnlinePlayerModal

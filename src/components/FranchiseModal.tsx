@@ -97,6 +97,7 @@ export const FranchiseModal: React.FC<FranchiseModalProps> = ({
           <img
             src={collection.backdropUrl}
             alt={collection.title}
+            decoding="async"
             className="w-full h-full object-cover object-center opacity-45"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-[#161820] via-[#F9FAFB] dark:via-[#161820]/85 to-black/30" />

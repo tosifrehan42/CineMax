@@ -54,6 +54,7 @@ interface HomeViewProps {
   initialItems: MediaItem[];
   allMedia?: MediaItem[];
   hubMode?: HomeHubMode;
+  isOverlayOpen?: boolean;
   watchlist?: WatchlistEntry[];
   watchedEpisodes?: WatchedEpisodeEntry[];
   watchHistory?: WatchHistoryEntry[];
@@ -183,6 +184,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
   initialItems,
   allMedia = initialItems,
   hubMode = 'all',
+  isOverlayOpen = false,
   watchlist = [],
   watchedEpisodes = [],
   watchHistory = [],
@@ -944,6 +946,7 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
         <HeroSpotlight
           featuredItems={featuredHeroItems}
           hubMode={hubMode}
+          isPausedByOverlay={isOverlayOpen}
           isInWatchlist={isInWatchlist}
           onToggleWatchlist={handleHeroToggleWatchlist}
           onSelectMedia={onSelectMedia}
@@ -998,9 +1001,10 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                     <img
                       src={artUrl}
                       alt={`${item.title} backdrop`}
-                      loading="eager"
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
-                      className="cm-artwork-zoom will-change-transform absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.04]"
+                      className="cm-artwork-zoom absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.04]"
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/90 via-[#0D0F12]/30 to-transparent pointer-events-none" />
@@ -1200,7 +1204,8 @@ const HomeViewComponent: React.FC<HomeViewProps> = ({
                   src={franchise.backdropUrl}
                   alt={franchise.title}
                   loading="lazy"
-                  className="cm-artwork-zoom will-change-transform absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-55 group-hover:scale-[1.04]"
+                  decoding="async"
+                  className="cm-artwork-zoom absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-55 group-hover:scale-[1.04]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D0F12]/95 via-[#0D0F12]/72 to-[#0D0F12]/38" />
 

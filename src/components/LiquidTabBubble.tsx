@@ -146,6 +146,13 @@ export function useLiquidTabBubble<T extends string = string>(
       const activeEl = tabRefs.current[currentActiveKey];
       if (!activeEl || !containerEl) return;
 
+      if (containerEl.offsetWidth === 0 && containerEl.offsetHeight === 0) {
+        hasMeasuredRef.current = false;
+        lastLeftRef.current = -1;
+        lastWidthRef.current = -1;
+        return;
+      }
+
       const nextLeft = activeEl.offsetLeft;
       const nextWidth = activeEl.offsetWidth;
 
@@ -243,6 +250,10 @@ export function useLiquidTabBubble<T extends string = string>(
     let isMounted = true;
 
     const schedulePassiveSync = () => {
+      const containerEl = containerRef.current;
+      if (!containerEl || (containerEl.offsetWidth === 0 && containerEl.offsetHeight === 0)) {
+        return;
+      }
       if (rafIdRef.current !== null) return;
       rafIdRef.current = window.requestAnimationFrame(() => {
         rafIdRef.current = null;

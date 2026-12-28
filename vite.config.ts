@@ -17,6 +17,7 @@ export default defineConfig(({ command }) => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.svg',
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -25,10 +26,10 @@ export default defineConfig(({ command }) => {
         ],
         manifest: {
           id: base,
-          name: 'CineMax - Premium Cinema & TV Discovery',
+          name: 'CineMax — Discovery, Checklist & Journal',
           short_name: 'CineMax',
           description:
-            'A modern, premium movie and TV show discovery web app with cinematic dark aesthetic, mood-based exploration, and personal watchlists.',
+            'Discover movies and TV series, track your watchlist and completed history, write personal ratings and journal notes, and estimate download sizes — all in CineMax.',
           theme_color: '#090a0f',
           background_color: '#090a0f',
           display: 'standalone',
@@ -141,13 +142,32 @@ export default defineConfig(({ command }) => {
             },
             {
               urlPattern:
-                /(\/api\/catalogue.*|^https:\/\/itunes\.apple\.com\/.*\/rss\/.*)/i,
-              handler: 'StaleWhileRevalidate',
+                /(\/api\/(search|admin)(\/|$|\?)|^https:\/\/[^/]+\.supabase\.co\/)/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /\/api\/catalogue.*/i,
+              handler: 'NetworkFirst',
               options: {
                 cacheName: 'cinemax-catalogue-cache',
+                networkTimeoutSeconds: 4,
                 expiration: {
-                  maxEntries: 80,
-                  maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 6, // 6 hours
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/itunes\.apple\.com\/.*\/rss\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'cinemax-itunes-rss-cache',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 6, // 6 hours
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

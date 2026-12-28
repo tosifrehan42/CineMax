@@ -1,23 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090a0f" />
-      <stop offset="100%" stop-color="#141824" />
+    <linearGradient id="cmRedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="35%" stop-color="#DC2626" />
+      <stop offset="100%" stop-color="#991B1B" />
     </linearGradient>
-    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fbbf24" />
-      <stop offset="100%" stop-color="#d97706" />
-    </linearGradient>
+    <radialGradient id="cmHighlight" cx="28%" cy="22%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
-  <rect x="64" y="64" width="384" height="384" rx="84" fill="url(#amberGrad)" />
-  <!-- Film strip frame & sprockets -->
-  <rect x="116" y="124" width="280" height="264" rx="28" fill="none" stroke="#090a0f" stroke-width="26" stroke-linejoin="round" />
-  <line x1="184" y1="124" x2="184" y2="388" stroke="#090a0f" stroke-width="24" />
-  <line x1="328" y1="124" x2="328" y2="388" stroke="#090a0f" stroke-width="24" />
-  <line x1="116" y1="256" x2="396" y2="256" stroke="#090a0f" stroke-width="24" />
-  <line x1="116" y1="190" x2="184" y2="190" stroke="#090a0f" stroke-width="20" />
-  <line x1="116" y1="322" x2="184" y2="322" stroke="#090a0f" stroke-width="20" />
-  <line x1="328" y1="190" x2="396" y2="190" stroke="#090a0f" stroke-width="20" />
-  <line x1="328" y1="322" x2="396" y2="322" stroke="#090a0f" stroke-width="20" />
+  <!-- Cinema Red rounded tile -->
+  <rect width="512" height="512" rx="112" fill="url(#cmRedGrad)" />
+  <rect width="512" height="512" rx="112" fill="url(#cmHighlight)" />
+  <!-- Subtle inner cinema frame corner brackets -->
+  <path d="M98 156V122a24 24 0 0 1 24-24h34M356 98h34a24 24 0 0 1 24 24v34M414 356v34a24 24 0 0 1-24 24h-34M156 414h-34a24 24 0 0 1-24-24v-34" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Bold geometric white "C" cinema mark -->
+  <path d="M326.5 186.5A102 102 0 1 0 326.5 325.5" fill="none" stroke="#FFFFFF" stroke-width="58" stroke-linecap="round" />
+  <!-- Subtle cinema play triangle inside C mouth -->
+  <path d="M262 222L318 256L262 290Z" fill="#FFFFFF" />
 </svg>

@@ -13,6 +13,7 @@ import { MediaPoster } from './MediaPoster';
 import { DetailCastSkeleton, DetailSimilarSkeleton } from './ui/Skeletons';
 import { useToast } from './ui/ToastProvider';
 import { buildShareableTitleUrl } from '../utils/deepLinks';
+import { MAX_JOURNAL_NOTE_LENGTH } from '../hooks/useJournal';
 import {
   mobileModalOpacityVariants,
   modalBackdropVariants,
@@ -97,6 +98,8 @@ interface DetailModalProps {
   onRemoveFromWatchlist?: (mediaId: string) => void;
   onRegisterMedia?: (items: MediaItem[]) => void;
   onOpenEstimator?: (media: MediaItem, seasonNumber?: number) => void;
+  onSetJournalRating?: (media: MediaItem, rating: number) => void;
+  onSaveJournalNote?: (media: MediaItem, note: string) => void;
 }
 
 export const DetailModal: React.FC<DetailModalProps> = ({
@@ -120,6 +123,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   onSelectSimilar,
   onRegisterMedia,
   onOpenEstimator,
+  onSetJournalRating,
+  onSaveJournalNote,
 }) => {
   const toast = useToast();
   const [enrichedMedia, setEnrichedMedia] = useState<MediaItem | null>(media);
@@ -133,6 +138,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       : new Date().toISOString().split('T')[0]
   );
   const [isEditingNotes, setIsEditingNotes] = useState(false);
+  const [savedNoteSnapshot, setSavedNoteSnapshot] = useState<string>(personalNotes || '');
   const [copiedLink, setCopiedLink] = useState(false);
 
   // TV Season & Episode state
@@ -150,7 +156,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
     setApiSimilar([]);
     setCurrentStatus(watchlistStatus);
     setCurrentRating(personalRating || 0);
-    setNotes(personalNotes || '');
+    setNotes((personalNotes || '').slice(0, MAX_JOURNAL_NOTE_LENGTH));
+    setSavedNoteSnapshot((personalNotes || '').slice(0, MAX_JOURNAL_NOTE_LENGTH));
     setSelectedSeason(1);
     setSeasonEpisodes([]);
     setEpisodeError(null);
@@ -213,7 +220,9 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   }, [personalRating]);
 
   useEffect(() => {
-    setNotes(personalNotes || '');
+    const trimmed = (personalNotes || '').slice(0, MAX_JOURNAL_NOTE_LENGTH);
+    setNotes(trimmed);
+    setSavedNoteSnapshot(trimmed);
   }, [personalNotes]);
 
   const activeMedia = enrichedMedia || media;
@@ -352,6 +361,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   const handleRatingClick = (starValue: number) => {
     const newRating = currentRating === starValue ? 0 : starValue;
     setCurrentRating(newRating);
+    onSetJournalRating?.(activeMedia, newRating);
     onUpdateWatchlistDetails(
       activeMedia.id,
       currentStatus,
@@ -360,6 +370,26 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       activeMedia,
       currentStatus === 'completed' ? watchedDate : undefined
     );
+    if (newRating > 0) {
+      toast.success(`Rated ${newRating}/10`);
+    } else {
+      toast.info('Rating cleared');
+    }
+  };
+
+  const handleClearRating = () => {
+    if (currentRating === 0) return;
+    setCurrentRating(0);
+    onSetJournalRating?.(activeMedia, 0);
+    onUpdateWatchlistDetails(
+      activeMedia.id,
+      currentStatus,
+      0,
+      notes,
+      activeMedia,
+      currentStatus === 'completed' ? watchedDate : undefined
+    );
+    toast.info('Rating cleared');
   };
 
   const handleWatchedDateChange = (newDate: string) => {
@@ -377,15 +407,40 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   const handleSaveNotes = () => {
+    const cleaned = notes.trim().slice(0, MAX_JOURNAL_NOTE_LENGTH);
+    setNotes(cleaned);
+    setSavedNoteSnapshot(cleaned);
     setIsEditingNotes(false);
+    onSaveJournalNote?.(activeMedia, cleaned);
     onUpdateWatchlistDetails(
       activeMedia.id,
       currentStatus,
       currentRating,
-      notes,
+      cleaned,
       activeMedia,
       currentStatus === 'completed' ? watchedDate : undefined
     );
+    if (cleaned) {
+      toast.success('Journal note saved');
+    } else {
+      toast.info('Journal note removed');
+    }
+  };
+
+  const handleDeleteNote = () => {
+    setNotes('');
+    setSavedNoteSnapshot('');
+    setIsEditingNotes(false);
+    onSaveJournalNote?.(activeMedia, '');
+    onUpdateWatchlistDetails(
+      activeMedia.id,
+      currentStatus,
+      currentRating,
+      '',
+      activeMedia,
+      currentStatus === 'completed' ? watchedDate : undefined
+    );
+    toast.info('Journal note removed');
   };
 
   const copyShareUrlFallback = (text: string): boolean => {
@@ -465,7 +520,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-[60] overflow-y-auto bg-black/55 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6"
+      className="fixed inset-0 z-[60] overflow-y-auto bg-black/60 lg:bg-black/55 lg:backdrop-blur-[3px] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 overscroll-y-contain"
     >
       {/* Background click dismiss */}
       <div className="fixed inset-0" onClick={onClose} />
@@ -902,83 +957,105 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                     </div>
                   )}
 
-                  {/* Personal 10-Star Rating */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <span className="text-xs text-neutral-600 dark:text-[#a1a1aa]">My Rating:</span>
-                    <div className="flex items-center gap-0.5 sm:gap-1 flex-wrap">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => handleRatingClick(star)}
-                          className="p-1 sm:p-0.5 hover:scale-125 transition-transform cursor-pointer"
-                          title={`Rate ${star}/10`}
-                        >
-                          <Star
-                            className={`w-3.5 h-3.5 ${
-                              star <= currentRating
-                                ? 'fill-[#DC2626] text-[#DC2626]'
-                                : 'text-neutral-300 dark:text-white/20 hover:text-neutral-500 dark:hover:text-white/45'
-                            }`}
-                          />
-                        </button>
-                      ))}
-                      <span className="text-xs font-mono font-semibold text-[#DC2626] dark:text-[#ff8787] ml-1 tabular-nums">
-                        {currentRating > 0 ? `${currentRating}/10` : '—'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Personal Notes / Reflections */}
-                  <div className="pt-0.5">
-                    {isEditingNotes ? (
-                      <div className="space-y-2">
-                        <textarea
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          placeholder="Add personal reflections, favorite scenes, or viewing context..."
-                          className="w-full h-20 p-2.5 text-xs bg-white dark:bg-[#12141b] border border-black/10 dark:border-white/12 rounded-xl text-neutral-900 dark:text-[#f4f4f5] placeholder:text-neutral-400 dark:placeholder:text-[#71717a] focus:outline-none focus:border-[#DC2626] resize-none"
+                  {/* My Rating & Private Journal */}
+                  <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.08] space-y-3">
+                    {/* Header + Live Score Label */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-[#d4d4d8] flex items-center gap-1.5">
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            currentRating > 0
+                              ? 'fill-[#DC2626] text-[#DC2626]'
+                              : 'text-[#DC2626]'
+                          }`}
                         />
-                        <div className="flex justify-end gap-2">
+                        <span>
+                          {currentRating > 0
+                            ? `Your Score: ${currentRating}/10`
+                            : 'My Rating & Journal'}
+                        </span>
+                      </span>
+                      {currentRating > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearRating}
+                          className="text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] hover:text-[#DC2626] dark:hover:text-[#ff8787] transition-colors cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Interactive 1–10 Score Pill Strip */}
+                    <div
+                      role="group"
+                      aria-label="Personal rating from 1 to 10"
+                      className="grid grid-cols-5 sm:grid-cols-10 gap-1.5"
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => {
+                        const isSelected = currentRating === score;
+                        const isFilled = currentRating > 0 && score <= currentRating;
+                        return (
                           <button
+                            key={score}
                             type="button"
-                            onClick={() => setIsEditingNotes(false)}
-                            className="px-3 py-1.5 text-xs text-neutral-600 dark:text-[#a1a1aa] hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+                            onClick={() => handleRatingClick(score)}
+                            aria-pressed={isSelected}
+                            aria-label={`Rate ${score} out of 10`}
+                            className={`min-h-[34px] rounded-xl text-xs font-mono font-semibold tabular-nums transition-[transform,background-color,color,border-color] active:scale-95 cursor-pointer border ${
+                              isSelected
+                                ? 'bg-[#DC2626] border-[#DC2626] text-white shadow-sm shadow-[#DC2626]/25'
+                                : isFilled
+                                ? 'bg-[#DC2626]/12 dark:bg-[#DC2626]/20 border-[#DC2626]/25 dark:border-[#DC2626]/35 text-[#B91C1C] dark:text-[#fca5a5]'
+                                : 'bg-white dark:bg-[#12141b] border-black/[0.08] dark:border-white/[0.1] text-neutral-600 dark:text-[#a1a1aa] hover:border-[#DC2626]/40 hover:text-[#111827] dark:hover:text-white'
+                            }`}
                           >
-                            Cancel
+                            {score}
                           </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Private Journal Note */}
+                    <div className="space-y-2 pt-0.5">
+                      <textarea
+                        value={notes}
+                        rows={3}
+                        maxLength={MAX_JOURNAL_NOTE_LENGTH}
+                        onFocus={() => setIsEditingNotes(true)}
+                        onChange={(e) => {
+                          setNotes(e.target.value.slice(0, MAX_JOURNAL_NOTE_LENGTH));
+                          if (!isEditingNotes) setIsEditingNotes(true);
+                        }}
+                        placeholder="Jot down a quick thought, favorite scene, or who recommended it..."
+                        aria-label="Private journal note"
+                        className="w-full p-2.5 text-xs leading-relaxed bg-white dark:bg-[#12141b] border border-black/10 dark:border-white/12 rounded-xl text-neutral-900 dark:text-[#f4f4f5] placeholder:text-neutral-400 dark:placeholder:text-[#71717a] focus:outline-none focus:border-[#DC2626] resize-none"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono tabular-nums text-neutral-400 dark:text-[#71717a]">
+                          {notes.length}/{MAX_JOURNAL_NOTE_LENGTH}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {(savedNoteSnapshot.trim() || notes.trim()) && (
+                            <button
+                              type="button"
+                              onClick={handleDeleteNote}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-neutral-500 dark:text-[#a1a1aa] hover:text-[#B91C1C] dark:hover:text-[#ff8787] hover:bg-red-500/8 transition-colors cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={handleSaveNotes}
-                            className="px-3.5 py-1.5 text-xs font-semibold bg-[#DC2626] hover:bg-[#b91c1c] text-white rounded-lg cursor-pointer transition-colors"
+                            disabled={notes.trim() === savedNoteSnapshot.trim() && !isEditingNotes}
+                            className="cm-glass-control px-3.5 py-1.5 text-xs font-semibold bg-[#DC2626] hover:bg-[#b91c1c] disabled:opacity-45 text-white rounded-lg cursor-pointer transition-colors"
                           >
-                            Save Reflection
+                            Save Note
                           </button>
                         </div>
                       </div>
-                    ) : (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setIsEditingNotes(true)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setIsEditingNotes(true);
-                          }
-                        }}
-                        className="p-2.5 rounded-xl bg-white dark:bg-[#12141b] border border-black/[0.06] dark:border-white/[0.08] text-xs cursor-pointer hover:border-black/15 dark:hover:border-white/20 transition-colors"
-                      >
-                        {notes ? (
-                          <p className="text-neutral-700 dark:text-[#d4d4d8] italic">"{notes}"</p>
-                        ) : (
-                          <p className="text-neutral-500 dark:text-[#a1a1aa] flex items-center justify-between">
-                            <span>Tap to add a private note or review...</span>
-                            <span className="text-[#DC2626] dark:text-[#ff8787] font-medium">+ Add</span>
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    </div>
                   </div>
                 </section>
               </div>
@@ -1095,6 +1172,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                                   alt={offer.providerName}
                                   className="w-7 h-7 rounded-lg object-cover shrink-0 border border-black/5 dark:border-white/10"
                                   loading="lazy"
+                                  decoding="async"
                                 />
                               ) : (
                                 <div className="w-7 h-7 rounded-lg bg-neutral-100 dark:bg-white/10 border border-black/5 dark:border-white/10 flex items-center justify-center text-[11px] font-bold text-[#DC2626] dark:text-[#ff8787] shrink-0">

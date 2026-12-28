@@ -35,7 +35,6 @@ function buildTmdbPosterSrcSet(url: string): string | undefined {
   return [
     `https://image.tmdb.org/t/p/w342/${filename} 342w`,
     `https://image.tmdb.org/t/p/w500/${filename} 500w`,
-    `https://image.tmdb.org/t/p/w780/${filename} 780w`,
   ].join(', ');
 }
 
@@ -169,7 +168,7 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
             alt={`${media.title} (${media.year || 'TBA'}) backdrop`}
             referrerPolicy="no-referrer"
             loading={priority ? 'eager' : 'lazy'}
-            decoding={priority ? 'sync' : 'async'}
+            decoding="async"
             fetchPriority={priority ? 'high' : 'auto'}
             onLoad={() => {
               if (cleanBackdropUrl) loadedImageUrls.add(cleanBackdropUrl);
@@ -257,7 +256,7 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
           alt={`${media.title} (${media.year || 'TBA'}) official poster`}
           referrerPolicy="no-referrer"
           loading={priority ? 'eager' : 'lazy'}
-          decoding={priority ? 'sync' : 'async'}
+          decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           onLoad={() => {
             if (cleanPosterUrl) loadedImageUrls.add(cleanPosterUrl);
@@ -267,7 +266,7 @@ const MediaPosterComponent: React.FC<MediaPosterProps> = ({
             if (cleanPosterUrl) failedImageUrls.add(cleanPosterUrl);
             setHasPosterError(true);
           }}
-          className={`${hoverZoom ? 'cm-artwork-zoom will-change-transform group-hover:scale-[1.04]' : 'cm-motion-img'} w-full h-full object-cover object-center ${
+          className={`${hoverZoom ? 'cm-artwork-zoom group-hover:scale-[1.04]' : 'cm-motion-img'} w-full h-full object-cover object-center ${
             isPosterLoaded || priority ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.02]'
           }`}
         />
