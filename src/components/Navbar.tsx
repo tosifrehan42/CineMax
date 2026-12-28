@@ -904,7 +904,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
       </header>
 
       {/* ===== MOBILE & TABLET COMPACT HEADER (< lg) ===== */}
-      <header className="lg:hidden sticky top-0 z-40 cm-glass-nav border-b border-[#E5E7EB] px-3 min-[380px]:px-4 py-2">
+      <header className="lg:hidden sticky top-0 z-40 cm-glass-nav border-b border-[#E5E7EB] px-3 min-[380px]:px-4 pt-[calc(var(--cm-safe-top)+0.5rem)] pb-2">
         <div className="flex items-center justify-between gap-2 h-10">
           <button
             type="button"
@@ -1025,7 +1025,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              className="relative w-[min(86vw,300px)] h-full bg-white shadow-2xl border-l border-[#E5E7EB] flex flex-col pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="relative w-[min(86vw,300px)] h-full bg-white shadow-2xl border-l border-[#E5E7EB] flex flex-col pt-[calc(var(--cm-safe-top)+1.25rem)] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] px-5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               {/* Drawer Header */}
               <div className="flex items-center justify-between gap-3 mb-5 shrink-0">

@@ -396,7 +396,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-[60] overflow-y-auto cm-glass-backdrop flex items-end sm:items-center justify-center p-1.5 sm:p-6"
+      className="fixed inset-0 z-[60] overflow-y-auto cm-glass-backdrop flex items-end sm:items-center justify-center pt-[calc(var(--cm-safe-top)+0.375rem)] px-1.5 pb-1.5 sm:p-6"
     >
       {/* Background click dismiss */}
       <div className="fixed inset-0" onClick={onClose} />
@@ -412,7 +412,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
         initial="hidden"
         animate="visible"
         exit="exit"
-        className="relative z-10 w-full max-w-4xl cm-glass-panel rounded-2xl overflow-hidden my-auto max-h-[95dvh] sm:max-h-[92vh] flex flex-col"
+        className="relative z-10 w-full max-w-4xl cm-glass-panel rounded-2xl overflow-hidden my-auto max-h-[calc(100dvh-var(--cm-safe-top)-0.75rem)] sm:max-h-[92vh] flex flex-col"
       >
         {/* Top Backdrop Header */}
         <div className="relative w-full h-40 min-[380px]:h-44 sm:h-64 shrink-0 overflow-hidden">

@@ -56,6 +56,7 @@
    ============================================================================ */
 
 :root {
+  --cm-safe-top: env(safe-area-inset-top, 0px);
   --cm-canvas: #EAECEF;
   --cm-shell-bg: #F5F6F8;
   --cm-surface: #FFFFFF;
@@ -132,6 +133,10 @@
 
 /* Subtle thin vertical scrollbar for the desktop main content scroll pane inside the rounded shell */
 @media (min-width: 1024px) {
+  :root {
+    --cm-safe-top: 0px;
+  }
+
   .cm-main-scroll {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;

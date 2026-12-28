@@ -264,7 +264,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className={`fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-start justify-center pt-[max(env(safe-area-inset-top,0px),0.5rem)] sm:pt-24 px-2 sm:px-4 pb-2 ${
+      className={`fixed inset-0 z-50 overflow-y-auto cm-glass-backdrop flex items-start justify-center pt-[calc(var(--cm-safe-top)+0.5rem)] sm:pt-24 px-2 sm:px-4 pb-2 ${
         isClosing || !isOpen ? 'pointer-events-none' : ''
       }`}
     >
@@ -281,7 +281,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         initial="hidden"
         animate="visible"
         exit="exit"
-        className="relative z-10 w-full max-w-2xl cm-glass-panel rounded-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[80vh]"
+        className="relative z-10 w-full max-w-2xl cm-glass-panel rounded-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-var(--cm-safe-top)-1rem)] sm:max-h-[80vh]"
       >
         {/* Search Bar Input */}
         <div
