@@ -640,7 +640,12 @@ export function parseJsonImportFile(jsonContent: string): {
 
   let parsed: any;
   try {
-    parsed = JSON.parse(trimmed);
+    parsed = JSON.parse(trimmed, (key, value) => {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return undefined;
+      }
+      return value;
+    });
   } catch (err: any) {
     return {
       items: [],
@@ -680,10 +685,11 @@ export function parseJsonImportFile(jsonContent: string): {
   }
 
   const items: ExtractedImportItem[] = [];
+  const boundedList = rawList.slice(0, 5000);
 
-  rawList.forEach((entry, idx) => {
+  boundedList.forEach((entry, idx) => {
     if (typeof entry === 'string') {
-      const parsedLine = parseSingleTextLine(entry, idx);
+      const parsedLine = parseSingleTextLine(entry.slice(0, 200), idx);
       if (parsedLine) items.push(parsedLine);
       return;
     }
@@ -697,7 +703,9 @@ export function parseJsonImportFile(jsonContent: string): {
           entry.series ||
           snapshot.title ||
           ''
-      ).trim();
+      )
+        .trim()
+        .slice(0, 200);
 
       if (!rawTitle) return;
 

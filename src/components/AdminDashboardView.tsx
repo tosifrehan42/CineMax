@@ -11,7 +11,6 @@ import {
   fetchAdminUserDetail,
   fetchAdminUsersList,
   SanitizedAdminUserSummary,
-  SUPABASE_ADMIN_AUDIT_SQL,
 } from '../services/adminApi';
 import {
   ShieldAlert,
@@ -686,32 +685,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
               {/* Step 2: Audit Log SQL Migration */}
               <div className="p-4 rounded-xl bg-[#F3F4F6] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/[0.08] space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#111827] dark:text-[#f4f4f5]">
                     2. Run Audit Log Table Migration (`public.admin_audit_logs`)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCopyText('audit-sql', SUPABASE_ADMIN_AUDIT_SQL)
-                    }
-                    className="text-[11px] font-mono text-[#E11D2E] dark:text-[#fb7185] hover:text-[#C81827] dark:hover:text-[#fda4af] flex items-center gap-1"
-                  >
-                    {copiedKey === 'audit-sql' ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
-                        <span>SQL Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>Copy SQL</span>
-                      </>
-                    )}
-                  </button>
+                  <span className="text-[11px] font-mono text-[#6B7280] dark:text-[#a1a1aa]">
+                    supabase/schema.sql
+                  </span>
                 </div>
                 <p className="text-[11px] text-[#6B7280] dark:text-[#a1a1aa] leading-relaxed">
-                  Run <code className="text-[#1F2937] dark:text-[#e4e4e7] font-mono">supabase/admin_audit_logs_migration.sql</code> in your <strong>Supabase SQL Editor</strong> to create the RLS-protected audit log table for recording suspensions, restorations, password resets, and deletions.
+                  Apply the backend migration from <code className="text-[#1F2937] dark:text-[#e4e4e7] font-mono">supabase/schema.sql</code> in your <strong>Supabase SQL Editor</strong> to create the RLS-protected audit log table for recording suspensions, restorations, password resets, and deletions.
                 </p>
               </div>
             </div>
@@ -815,32 +798,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-[#F3F4F6] dark:bg-[#1f222d] border border-[#E5E7EB] dark:border-white/[0.08] space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-[#111827] dark:text-[#f4f4f5]">
                   Audit Log SQL Migration (`public.admin_audit_logs`)
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopyText('guide-sql', SUPABASE_ADMIN_AUDIT_SQL)
-                  }
-                  className="text-[#E11D2E] dark:text-[#fb7185] hover:text-[#C81827] dark:hover:text-[#fda4af] font-mono text-[11px] flex items-center gap-1"
-                >
-                  {copiedKey === 'guide-sql' ? (
-                    <>
-                      <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
-                      <span>SQL Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3" />
-                      <span>Copy SQL Script</span>
-                    </>
-                  )}
-                </button>
+                <span className="text-[11px] font-mono text-[#6B7280] dark:text-[#a1a1aa]">
+                  supabase/schema.sql
+                </span>
               </div>
               <p className="text-[#6B7280] dark:text-[#a1a1aa] leading-relaxed">
-                Creates <code className="text-[#1F2937] dark:text-[#e4e4e7] font-mono">public.admin_audit_logs</code> with strict Row-Level Security so only the server-side admin function can read or write audit records.
+                Defined in the backend-only reference schema (<code className="text-[#1F2937] dark:text-[#e4e4e7] font-mono">supabase/schema.sql</code>) with strict Row-Level Security so only the server-side admin function can read or write audit records.
               </p>
             </div>
           </div>

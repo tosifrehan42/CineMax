@@ -18,30 +18,37 @@ export type JournalMap = Record<string, JournalEntry>;
 const JOURNAL_STORAGE_PREFIX = 'cinemax_journal:';
 export const MAX_JOURNAL_NOTE_LENGTH = 400;
 
-function getStorageKey(userId?: string | null): string {
-  const scope = userId && userId.trim() ? userId.trim() : 'guest';
+const EMPTY_JOURNAL: JournalMap = {};
+
+function getStorageKey(userId?: string | null): string | null {
+  const scope = userId && userId.trim() ? userId.trim() : '';
+  if (!scope) return null;
   return `${JOURNAL_STORAGE_PREFIX}${scope}`;
 }
 
 function readJournalFromStorage(userId?: string | null): JournalMap {
-  if (typeof window === 'undefined') return {};
+  if (typeof window === 'undefined') return EMPTY_JOURNAL;
+  const key = getStorageKey(userId);
+  if (!key) return EMPTY_JOURNAL;
   try {
-    const raw = window.localStorage.getItem(getStorageKey(userId));
-    if (!raw) return {};
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return EMPTY_JOURNAL;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return {};
+      return EMPTY_JOURNAL;
     }
     return parsed as JournalMap;
   } catch {
-    return {};
+    return EMPTY_JOURNAL;
   }
 }
 
 function writeJournalToStorage(userId: string | null | undefined, map: JournalMap): void {
   if (typeof window === 'undefined') return;
+  const key = getStorageKey(userId);
+  if (!key) return;
   try {
-    window.localStorage.setItem(getStorageKey(userId), JSON.stringify(map));
+    window.localStorage.setItem(key, JSON.stringify(map));
   } catch {
     // Ignore storage quota / privacy mode errors
   }
@@ -57,6 +64,7 @@ export function useJournal(userId?: string | null) {
 
   const persist = useCallback(
     (updater: (prev: JournalMap) => JournalMap) => {
+      if (!userId || !userId.trim()) return;
       setEntries((prev) => {
         const next = updater(prev);
         writeJournalToStorage(userId, next);

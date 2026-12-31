@@ -9,11 +9,8 @@ import {
   Loader2,
   AlertCircle,
   ShieldCheck,
-  Copy,
-  Check,
   Move,
 } from 'lucide-react';
-import { SUPABASE_AVATARS_BUCKET_SQL } from '../services/supabaseClient';
 import {
   mobileModalOpacityVariants,
   modalBackdropVariants,
@@ -50,7 +47,6 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [copiedSql, setCopiedSql] = useState<boolean>(false);
   const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -161,12 +157,6 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
     setOffset({ x: 0, y: 0 });
   };
 
-  const handleCopyBucketSql = () => {
-    navigator.clipboard?.writeText(SUPABASE_AVATARS_BUCKET_SQL);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
-  };
-
   const handleConfirm = async () => {
     if (isUploading || !imageElement) return;
 
@@ -264,27 +254,8 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
               </div>
 
               {bucketSetupNeeded && (
-                <div className="pt-2 border-t border-red-500/20 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#C81827] dark:text-[#fb7185]">
-                    Run the storage setup script in Supabase SQL Editor:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyBucketSql}
-                    className="px-2.5 py-1 rounded-lg bg-[#E11D2E] text-white font-bold text-[11px] flex items-center gap-1 shrink-0 hover:bg-[#C81827]"
-                  >
-                    {copiedSql ? (
-                      <>
-                        <Check className="w-3 h-3" />
-                        <span>SQL Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>Copy Storage SQL</span>
-                      </>
-                    )}
-                  </button>
+                <div className="pt-2 border-t border-red-500/20 text-[11px] text-[#C81827] dark:text-[#fb7185] leading-relaxed">
+                  Storage bucket setup is required on the backend. Run the <code className="font-mono">avatars</code> section of <code className="font-mono">supabase/schema.sql</code> in your Supabase SQL Editor.
                 </div>
               )}
             </div>

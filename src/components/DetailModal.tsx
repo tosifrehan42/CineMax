@@ -100,6 +100,8 @@ interface DetailModalProps {
   onOpenEstimator?: (media: MediaItem, seasonNumber?: number) => void;
   onSetJournalRating?: (media: MediaItem, rating: number) => void;
   onSaveJournalNote?: (media: MediaItem, note: string) => void;
+  isAuthenticated?: boolean;
+  onRequireAuth?: (reason: string) => void;
 }
 
 export const DetailModal: React.FC<DetailModalProps> = ({
@@ -125,6 +127,8 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   onOpenEstimator,
   onSetJournalRating,
   onSaveJournalNote,
+  isAuthenticated = true,
+  onRequireAuth,
 }) => {
   const toast = useToast();
   const [enrichedMedia, setEnrichedMedia] = useState<MediaItem | null>(media);
@@ -347,6 +351,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
           .slice(0, 4);
 
   const handleStatusChange = (status: WatchStatus) => {
+    if (!isAuthenticated) {
+      onRequireAuth?.('Sign in to update your Checklist status');
+      return;
+    }
     setCurrentStatus(status);
     onUpdateWatchlistDetails(
       activeMedia.id,
@@ -359,6 +367,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   const handleRatingClick = (starValue: number) => {
+    if (!isAuthenticated) {
+      onRequireAuth?.('Sign in to save your Rating & Journal');
+      return;
+    }
     const newRating = currentRating === starValue ? 0 : starValue;
     setCurrentRating(newRating);
     onSetJournalRating?.(activeMedia, newRating);
@@ -378,6 +390,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   const handleClearRating = () => {
+    if (!isAuthenticated) {
+      onRequireAuth?.('Sign in to save your Rating & Journal');
+      return;
+    }
     if (currentRating === 0) return;
     setCurrentRating(0);
     onSetJournalRating?.(activeMedia, 0);
@@ -393,6 +409,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   const handleWatchedDateChange = (newDate: string) => {
+    if (!isAuthenticated) {
+      onRequireAuth?.('Sign in to update your Checklist status');
+      return;
+    }
     setWatchedDate(newDate);
     if (currentStatus === 'completed') {
       onUpdateWatchlistDetails(
@@ -407,6 +427,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   const handleSaveNotes = () => {
+    if (!isAuthenticated) {
+      onRequireAuth?.('Sign in to save your Rating & Journal');
+      return;
+    }
     const cleaned = notes.trim().slice(0, MAX_JOURNAL_NOTE_LENGTH);
     setNotes(cleaned);
     setSavedNoteSnapshot(cleaned);
@@ -428,6 +452,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   };
 
   const handleDeleteNote = () => {
+    if (!isAuthenticated) {
+      onRequireAuth?.('Sign in to save your Rating & Journal');
+      return;
+    }
     setNotes('');
     setSavedNoteSnapshot('');
     setIsEditingNotes(false);

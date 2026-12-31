@@ -54,7 +54,7 @@ import {
   SidebarContinueItem,
 } from './components/Navbar';
 import { HomeView } from './components/HomeView';
-import { AuthScreen, AuthScreenMode } from './components/AuthScreen';
+import type { AuthScreenMode } from './components/AuthScreen';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { useToast } from './components/ui/ToastProvider';
 import { useJournal } from './hooks/useJournal';
@@ -81,6 +81,10 @@ import {
 } from './services/adminApi';
 import { Film, Loader2 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
+
+const EMPTY_WATCHLIST: WatchlistEntry[] = [];
+const EMPTY_WATCHED_EPISODES: WatchedEpisodeEntry[] = [];
+const EMPTY_WATCH_HISTORY: WatchHistoryEntry[] = [];
 
 // Lazy-loaded secondary views and modals to keep the initial Home bundle fast
 const DiscoverView = React.lazy(() =>
@@ -369,10 +373,15 @@ export default function App() {
   } | null>(null);
   const [isSurpriseOpen, setIsSurpriseOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalState, setAuthModalState] = useState<{
+    open: boolean;
+    mode: AuthScreenMode;
+    reason?: string;
+  }>({ open: false, mode: 'signin' });
+  const pendingAuthActionRef = useRef<(() => void) | null>(null);
+  const isAuthModalOpen = authModalState.open;
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] =
     useState(false);
-  const [authModalMode, setAuthModalMode] = useState<AuthScreenMode>('signin');
   const [authScreenInitialEmail, setAuthScreenInitialEmail] =
     useState<string>('');
   const [authScreenSuccessNotice, setAuthScreenSuccessNotice] = useState<
@@ -549,13 +558,12 @@ export default function App() {
   const inFlightChecklistOps = useRef<Set<string>>(new Set());
 
   const isAuthenticated = Boolean(authUser);
-  const activeWatchlist = isAuthenticated ? cloudWatchlist : localWatchlist;
-  // When signed in, if public.watched_episodes is ready use cloudWatchedEpisodes; if migration hasn't been run yet, merge with localWatchedEpisodes so UI still works
+  const activeWatchlist = isAuthenticated ? cloudWatchlist : EMPTY_WATCHLIST;
   const activeWatchedEpisodes = isAuthenticated
     ? episodesTableReady
       ? cloudWatchedEpisodes
-      : localWatchedEpisodes
-    : localWatchedEpisodes;
+      : EMPTY_WATCHED_EPISODES
+    : EMPTY_WATCHED_EPISODES;
 
   // Load user's profile, watchlist, watch history, and watched episodes from Supabase (with offline snapshot hydration & queue flush)
   const loadCloudUserData = useCallback(
@@ -741,6 +749,13 @@ export default function App() {
               lastLoadedCloudUserIdRef.current = nextUser.id;
               loadCloudUserData(nextUser);
             }
+            if (event === 'SIGNED_IN' && prevUserId !== nextUserId) {
+              setAuthModalState((prev) =>
+                prev.open ? { ...prev, open: false, reason: undefined } : prev
+              );
+              setAuthScreenSuccessNotice(null);
+              toast.success('Signed in successfully');
+            }
           } else {
             lastLoadedCloudUserIdRef.current = null;
             hasVerifiedInMemoryForUserRef.current = null;
@@ -755,15 +770,18 @@ export default function App() {
             setCloudError(null);
             setSchemaMissing(false);
             setMigrationNeeded(false);
-            setSelectedMedia(null);
-            setTrailerMedia(null);
-            setOnlinePlaybackTarget(null);
-            setIsSurpriseOpen(false);
-            setIsSearchOpen(false);
-            setIsAuthModalOpen(false);
-            setIsChangePasswordModalOpen(false);
-            setCurrentTab('home');
-            setHomeHubMode('all');
+            // Only wipe active view/modals on a real sign-out transition, never on anonymous startup hydration
+            if (prevUserId) {
+              setSelectedMedia(null);
+              setTrailerMedia(null);
+              setOnlinePlaybackTarget(null);
+              setIsSurpriseOpen(false);
+              setIsSearchOpen(false);
+              setAuthModalState({ open: false, mode: 'signin' });
+              setIsChangePasswordModalOpen(false);
+              setCurrentTab('home');
+              setHomeHubMode('all');
+            }
           }
         });
 
@@ -779,7 +797,7 @@ export default function App() {
       active = false;
       unsubscribe?.();
     };
-  }, [loadCloudUserData]);
+  }, [loadCloudUserData, toast]);
 
   const authUserId = authUser?.id ?? null;
 
@@ -920,9 +938,9 @@ export default function App() {
     verifiedAdminUserId,
   });
 
-  // Hydrate initial ?title= deep-link once authenticated (never strips param while on AuthScreen)
+  // Hydrate initial ?title= deep-link immediately for both guests and signed-in users
   useEffect(() => {
-    if (!isAuthenticated || deepLinkHydrationDoneRef.current) return;
+    if (deepLinkHydrationDoneRef.current) return;
     deepLinkHydrationDoneRef.current = true;
     const rawTitleParam = new URLSearchParams(window.location.search).get('title');
     if (!rawTitleParam) return;
@@ -935,12 +953,21 @@ export default function App() {
     }
 
     void resolveAndOpenDeepLink(parsed, { showLoadingToast: true });
-  }, [isAuthenticated, resolveAndOpenDeepLink, toast]);
+  }, [resolveAndOpenDeepLink, toast]);
+
+  // Execute any queued personal action once the user finishes signing in
+  useEffect(() => {
+    if (!isAuthenticated || !authUserId || !pendingAuthActionRef.current) return;
+    const action = pendingAuthActionRef.current;
+    pendingAuthActionRef.current = null;
+    const timer = window.setTimeout(() => {
+      action();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated, authUserId]);
 
   // Centralized global keyboard shortcuts: Ctrl+K / ⌘K, /, and top-most-only layered Escape
   useEffect(() => {
-    if (!isAuthenticated) return;
-
     const isEditableElement = (el: EventTarget | null): boolean => {
       if (!(el instanceof HTMLElement)) return false;
       const tag = el.tagName;
@@ -1017,7 +1044,8 @@ export default function App() {
           e.preventDefault();
           e.stopPropagation();
           e.stopImmediatePropagation();
-          setIsAuthModalOpen(false);
+          pendingAuthActionRef.current = null;
+          setAuthModalState((prev) => ({ ...prev, open: false, reason: undefined }));
           return;
         }
         // Priority 3: DetailModal (z-[60])
@@ -1066,7 +1094,6 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [
-    isAuthenticated,
     onlinePlaybackTarget,
     isSearchOpen,
     trailerMedia,
@@ -1146,12 +1173,33 @@ export default function App() {
     [watchedEpisodesCountMap]
   );
 
-  const handleOpenAuthModal = useCallback((mode: 'signin' | 'signup' = 'signin') => {
-    setAuthModalMode(mode);
-    setIsAuthModalOpen(true);
+  const handleOpenAuthModal = useCallback(
+    (mode: 'signin' | 'signup' = 'signin', reason?: string) => {
+      pendingAuthActionRef.current = null;
+      setAuthModalState({ open: true, mode, reason });
+    },
+    []
+  );
+
+  const requireAuth = useCallback(
+    (reason: string, onAuthed?: () => void): boolean => {
+      const { isAuthenticated: isAuthNow, authUser: userNow } =
+        runtimeStateRef.current;
+      if (isAuthNow && userNow) return true;
+      pendingAuthActionRef.current = onAuthed ?? null;
+      setAuthModalState({ open: true, mode: 'signin', reason });
+      return false;
+    },
+    []
+  );
+
+  const handleCloseAuthModal = useCallback(() => {
+    pendingAuthActionRef.current = null;
+    setAuthModalState((prev) => ({ ...prev, open: false, reason: undefined }));
   }, []);
 
   const handleSignOut = useCallback(async () => {
+    pendingAuthActionRef.current = null;
     activeAuthUserIdRef.current = null;
     lastLoadedCloudUserIdRef.current = null;
     hasVerifiedInMemoryForUserRef.current = null;
@@ -1164,7 +1212,7 @@ export default function App() {
     setOnlinePlaybackTarget(null);
     setIsSurpriseOpen(false);
     setIsSearchOpen(false);
-    setIsAuthModalOpen(false);
+    setAuthModalState({ open: false, mode: 'signin' });
     navigateToTab('home', 'all');
     await signOutUser();
     setAuthUser(null);
@@ -1191,31 +1239,9 @@ export default function App() {
       const displayTitle = snapshot?.title ? `"${snapshot.title}"` : 'Title';
 
       if (!isAuthNow || !userNow) {
-        const existingLocal = activeNow.find((item) => item.mediaId === mediaId);
-        if (existingLocal) {
-          setLocalWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
-          toast.info(`Removed ${displayTitle} from Checklist`, {
-            actionLabel: 'Undo',
-            onAction: () => {
-              setLocalWatchlist((prev) =>
-                prev.some((i) => i.mediaId === mediaId) ? prev : [existingLocal, ...prev]
-              );
-            },
-          });
-        } else {
-          const newEntry: WatchlistEntry = {
-            mediaId,
-            status: 'plan_to_watch',
-            isFavourite: false,
-            addedAt: new Date().toISOString().split('T')[0],
-            personalRating: 0,
-            mediaSnapshot: snapshot,
-          };
-          setLocalWatchlist((prev) =>
-            prev.some((i) => i.mediaId === mediaId) ? prev : [newEntry, ...prev]
-          );
-          toast.success(`Added ${displayTitle} to Checklist`);
-        }
+        requireAuth('Sign in to save titles to your Checklist', () => {
+          void handleToggleWatchlist(mediaId, mediaObj);
+        });
         return;
       }
 
@@ -1326,7 +1352,7 @@ export default function App() {
     } finally {
       inFlightChecklistOps.current.delete(opKey);
     }
-  }, [toast]);
+  }, [toast, requireAuth]);
 
   const handleToggleFavourite = useCallback(async (mediaId: string, mediaObj?: MediaItem) => {
     const {
@@ -1340,45 +1366,9 @@ export default function App() {
     const displayTitle = snapshot?.title ? `"${snapshot.title}"` : 'Title';
 
     if (!isAuthNow || !userNow) {
-      const existingLocal = activeNow.find((item) => item.mediaId === mediaId);
-      const nextFav = existingLocal ? !existingLocal.isFavourite : true;
-      setLocalWatchlist((prev) => {
-        const existing = prev.find((item) => item.mediaId === mediaId);
-        if (existing) {
-          return prev.map((item) =>
-            item.mediaId === mediaId
-              ? {
-                  ...item,
-                  isFavourite: nextFav,
-                  mediaSnapshot: snapshot || item.mediaSnapshot,
-                }
-              : item
-          );
-        }
-        return [
-          {
-            mediaId,
-            status: 'plan_to_watch',
-            isFavourite: true,
-            addedAt: new Date().toISOString().split('T')[0],
-            personalRating: 0,
-            mediaSnapshot: snapshot,
-          },
-          ...prev,
-        ];
+      requireAuth('Sign in to save Favorites', () => {
+        void handleToggleFavourite(mediaId, mediaObj);
       });
-      if (nextFav) {
-        toast.success(`Added ${displayTitle} to Favorites`);
-      } else {
-        toast.info(`Removed ${displayTitle} from Favorites`, {
-          actionLabel: 'Undo',
-          onAction: () => {
-            setLocalWatchlist((prev) =>
-              prev.map((i) => (i.mediaId === mediaId ? { ...i, isFavourite: true } : i))
-            );
-          },
-        });
-      }
       return;
     }
 
@@ -1469,7 +1459,7 @@ export default function App() {
       }
       announceFav();
     }
-  }, [toast]);
+  }, [toast, requireAuth]);
 
   const handleUpdateWatchlistDetails = useCallback(
     async (
@@ -1490,37 +1480,15 @@ export default function App() {
       const snapshot = mediaObj || mediaMapNow.get(mediaId);
 
       if (!isAuthNow || !userNow) {
-        setLocalWatchlist((prev) => {
-          const exists = prev.some((item) => item.mediaId === mediaId);
-          if (exists) {
-            return prev.map((item) => {
-              if (item.mediaId === mediaId) {
-                return {
-                  ...item,
-                  status,
-                  updatedAt: watchedAt || new Date().toISOString().split('T')[0],
-                  personalRating: rating !== undefined ? rating : item.personalRating,
-                  personalNotes: notes !== undefined ? notes : item.personalNotes,
-                  mediaSnapshot: snapshot || item.mediaSnapshot,
-                };
-              }
-              return item;
-            });
-          } else {
-            return [
-              {
-                mediaId,
-                status,
-                isFavourite: false,
-                addedAt: new Date().toISOString().split('T')[0],
-                updatedAt: watchedAt || new Date().toISOString().split('T')[0],
-                personalRating: rating || 0,
-                personalNotes: notes || '',
-                mediaSnapshot: snapshot,
-              },
-              ...prev,
-            ];
-          }
+        requireAuth('Sign in to update your Checklist status', () => {
+          void handleUpdateWatchlistDetails(
+            mediaId,
+            status,
+            rating,
+            notes,
+            mediaObj,
+            watchedAt
+          );
         });
         return;
       }
@@ -1658,7 +1626,7 @@ export default function App() {
         }
       }
     },
-    []
+    [requireAuth]
   );
 
   const handleRemoveFromWatchlist = useCallback(async (mediaId: string) => {
@@ -1674,17 +1642,9 @@ export default function App() {
     const displayTitle = snapshot?.title ? `"${snapshot.title}"` : 'Title';
 
     if (!isAuthNow || !userNow) {
-      setLocalWatchlist((prev) => prev.filter((item) => item.mediaId !== mediaId));
-      if (removedEntry) {
-        toast.info(`Removed ${displayTitle} from Checklist`, {
-          actionLabel: 'Undo',
-          onAction: () => {
-            setLocalWatchlist((prev) =>
-              prev.some((i) => i.mediaId === mediaId) ? prev : [removedEntry, ...prev]
-            );
-          },
-        });
-      }
+      requireAuth('Sign in to manage your Checklist', () => {
+        void handleRemoveFromWatchlist(mediaId);
+      });
       return;
     }
 
@@ -1751,7 +1711,7 @@ export default function App() {
         onAction: undoRestore,
       });
     }
-  }, [toast]);
+  }, [toast, requireAuth]);
 
   const handleUpdateStatus = useCallback(
     async (mediaId: string, status: WatchStatus, mediaObj?: MediaItem) => {
@@ -1811,6 +1771,19 @@ export default function App() {
           activeWatchedEpisodes: activeEpsNow,
         } = runtimeStateRef.current;
 
+        if (!isAuthNow || !userNow) {
+          requireAuth('Sign in to track watched episodes', () => {
+            void handleToggleEpisodeWatched(
+              media,
+              seasonNumber,
+              episodeNumber,
+              watched,
+              totalKnownEpisodes
+            );
+          });
+          return;
+        }
+
         const updateList = (prev: WatchedEpisodeEntry[]) => {
           const filtered = prev.filter(
             (e) =>
@@ -1836,9 +1809,6 @@ export default function App() {
 
         const nextEpisodes = updateList(activeEpsNow);
         const newCountForShow = nextEpisodes.filter((e) => e.mediaId === media.id).length;
-
-        // Always keep local storage in sync as a resilient fallback
-        setLocalWatchedEpisodes((prev) => updateList(prev));
 
         if (isAuthNow && userNow) {
           const previousCloud = [...cloudEpsNow];
@@ -1890,7 +1860,7 @@ export default function App() {
         inFlightChecklistOps.current.delete(opKey);
       }
     },
-    [syncTvStatusAfterEpisodeChange]
+    [syncTvStatusAfterEpisodeChange, requireAuth]
   );
 
   // Batch toggle an entire TV season watched/unwatched
@@ -1913,6 +1883,19 @@ export default function App() {
           cloudWatchedEpisodes: cloudEpsNow,
           activeWatchedEpisodes: activeEpsNow,
         } = runtimeStateRef.current;
+
+        if (!isAuthNow || !userNow) {
+          requireAuth('Sign in to track watched episodes', () => {
+            void handleToggleSeasonWatched(
+              media,
+              seasonNumber,
+              episodeNumbers,
+              watched,
+              totalKnownEpisodes
+            );
+          });
+          return;
+        }
 
         const epSet = new Set(episodeNumbers);
         const updateList = (prev: WatchedEpisodeEntry[]) => {
@@ -1939,8 +1922,6 @@ export default function App() {
 
         const nextEpisodes = updateList(activeEpsNow);
         const newCountForShow = nextEpisodes.filter((e) => e.mediaId === media.id).length;
-
-        setLocalWatchedEpisodes((prev) => updateList(prev));
 
         if (isAuthNow && userNow) {
           const previousCloud = [...cloudEpsNow];
@@ -1992,7 +1973,7 @@ export default function App() {
         inFlightChecklistOps.current.delete(opKey);
       }
     },
-    [syncTvStatusAfterEpisodeChange]
+    [syncTvStatusAfterEpisodeChange, requireAuth]
   );
 
   const handleDeleteHistoryEntry = useCallback(async (mediaId: string) => {
@@ -2003,11 +1984,9 @@ export default function App() {
     } = runtimeStateRef.current;
 
     if (!isAuthNow || !userNow) {
-      setLocalWatchlist((prev) =>
-        prev.map((item) =>
-          item.mediaId === mediaId ? { ...item, status: 'plan_to_watch' } : item
-        )
-      );
+      requireAuth('Sign in to manage your Watch History', () => {
+        void handleDeleteHistoryEntry(mediaId);
+      });
       return;
     }
 
@@ -2038,7 +2017,7 @@ export default function App() {
         setWatchHistory(prevHistory);
       }
     }
-  }, []);
+  }, [requireAuth]);
 
   const handleUpdateProfile = useCallback(
     async (updates: {
@@ -2237,8 +2216,13 @@ export default function App() {
   }, []);
 
   const handleOpenImportCompleted = useCallback(() => {
+    if (!requireAuth('Sign in to import your watched list', () => {
+      setIsImportCompletedModalOpen(true);
+    })) {
+      return;
+    }
     setIsImportCompletedModalOpen(true);
-  }, []);
+  }, [requireAuth]);
 
   const handleOpenChangePassword = useCallback(() => {
     setIsChangePasswordModalOpen(true);
@@ -2271,8 +2255,51 @@ export default function App() {
   }, [toast]);
 
   const handleToggleNotifications = useCallback(() => {
+    if (!requireAuth('Sign in to view Upcoming & Sync Alerts', () => {
+      setNotificationsOpen(true);
+    })) {
+      return;
+    }
     setNotificationsOpen((prev) => !prev);
-  }, []);
+  }, [requireAuth]);
+
+  const handleSetNotificationsOpenGated = useCallback(
+    (open: boolean) => {
+      if (open) {
+        if (!requireAuth('Sign in to view Upcoming & Sync Alerts', () => {
+          setNotificationsOpen(true);
+        })) {
+          return;
+        }
+      }
+      setNotificationsOpen(open);
+    },
+    [requireAuth]
+  );
+
+  const handleSetJournalRatingGated = useCallback(
+    (media: MediaItem, rating: number) => {
+      if (!requireAuth('Sign in to save your Rating & Journal', () => {
+        setJournalRating(media, rating);
+      })) {
+        return;
+      }
+      setJournalRating(media, rating);
+    },
+    [requireAuth, setJournalRating]
+  );
+
+  const handleSetJournalNoteGated = useCallback(
+    (media: MediaItem, note: string) => {
+      if (!requireAuth('Sign in to save your Rating & Journal', () => {
+        setJournalNote(media, note);
+      })) {
+        return;
+      }
+      setJournalNote(media, note);
+    },
+    [requireAuth, setJournalNote]
+  );
 
   const handleOpenAdminTab = useCallback(() => {
     navigateToTab('admin');
@@ -2337,38 +2364,20 @@ export default function App() {
     ? watchHistory.find((h) => h.mediaId === selectedMedia.id)
     : undefined;
 
-  // Build local fallback watchHistory when signed out so ProfileView shows local completed items with runtime
-  const effectiveWatchHistory: WatchHistoryEntry[] = useMemo(
-    () =>
-      isAuthenticated
-        ? watchHistory
-        : localWatchlist
-            .filter((w) => w.status === 'completed')
-            .map((w) => {
-              const media = knownMediaById.get(w.mediaId) || w.mediaSnapshot;
-              return {
-                id: `local-${w.mediaId}`,
-                mediaId: w.mediaId,
-                tmdbId: 0,
-                mediaType: media?.type || 'movie',
-                watchedAt: w.updatedAt || w.addedAt,
-                personalRating: w.personalRating,
-                reviewNotes: w.personalNotes,
-                runtimeMinutes: parseRuntimeMinutes(media),
-                mediaSnapshot: media,
-              };
-            }),
-    [isAuthenticated, watchHistory, localWatchlist, knownMediaById]
-  );
+  // Return clean empty watchHistory when signed out (guest state)
+  const effectiveWatchHistory: WatchHistoryEntry[] = isAuthenticated
+    ? watchHistory
+    : EMPTY_WATCH_HISTORY;
 
   // Proactively warm watchlist & watch history poster assets in Service Worker CacheStorage
   useEffect(() => {
+    if (!isAuthenticated) return;
     warmWatchlistAndHistoryMediaAssets(
       activeWatchlist,
       effectiveWatchHistory,
       knownMedia
     );
-  }, [activeWatchlist, effectiveWatchHistory, knownMedia]);
+  }, [isAuthenticated, activeWatchlist, effectiveWatchHistory, knownMedia]);
 
   const viewFallback = (
     <div className="py-24 flex flex-col items-center justify-center gap-3 text-[#6B7280] dark:text-[#a1a1aa]">
@@ -2377,29 +2386,7 @@ export default function App() {
     </div>
   );
 
-  // 1. While checking persisted Supabase session on launch, show branded splash loader
-  if (isAuthInitializing) {
-    return (
-      <div className="min-h-screen cm-light-canvas text-[#111827] dark:text-[#f4f4f5] flex flex-col items-center justify-center p-6 font-['Plus_Jakarta_Sans']">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#E11D2E] flex items-center justify-center text-white shadow-xl shadow-[#E11D2E]/25">
-            <Film className="w-7 h-7 stroke-[2.2]" />
-          </div>
-          <div className="text-center space-y-1.5">
-            <div className="font-['Outfit'] text-2xl font-extrabold tracking-[0.06em] uppercase text-[#E11D2E]">
-              CineMax
-            </div>
-            <div className="flex items-center justify-center gap-2 text-xs text-[#6B7280] dark:text-[#a1a1aa]">
-              <Loader2 className="w-3.5 h-3.5 text-[#E11D2E] animate-spin" />
-              <span>Restoring your session…</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // 2. When a password recovery link or PASSWORD_RECOVERY auth event is active, render ResetPasswordScreen
+  // When a password recovery link or PASSWORD_RECOVERY auth event is active, render ResetPasswordScreen
   if (isRecoveryFlow) {
     return (
       <Suspense fallback={viewFallback}>
@@ -2417,7 +2404,7 @@ export default function App() {
             setAuthScreenSuccessNotice(
               'Password updated! Sign in below with your new password on the CineMax website or Android app.'
             );
-            setAuthModalMode('signin');
+            setAuthModalState({ open: true, mode: 'signin' });
             if (authUser) {
               await handleSignOut();
             }
@@ -2431,7 +2418,7 @@ export default function App() {
             if (prefillEmail) {
               setAuthScreenInitialEmail(prefillEmail);
             }
-            setAuthModalMode('forgot_password');
+            setAuthModalState({ open: true, mode: 'forgot_password' });
             if (authUser) {
               await handleSignOut();
             }
@@ -2441,35 +2428,13 @@ export default function App() {
             setIsRecoveryFlow(false);
             setIncomingRecoveryUrl(null);
             setAuthScreenSuccessNotice(null);
-            setAuthModalMode('signin');
+            setAuthModalState({ open: true, mode: 'signin' });
             if (authUser) {
               await handleSignOut();
             }
           }}
         />
       </Suspense>
-    );
-  }
-
-  // 3. When no valid session exists, show the full-screen Sign In / Sign Up / Forgot Password screen before the Home page
-  if (!isAuthenticated) {
-    return (
-      <AuthScreen
-        supabaseConfigured={supabaseConfigured}
-        securityWarning={securityWarning}
-        initialMode={authModalMode}
-        initialEmail={authScreenInitialEmail}
-        initialSuccessNotice={authScreenSuccessNotice}
-        onSupabaseReconnected={(configured, secWarn) => {
-          setSupabaseConfigured(configured);
-          setSecurityWarning(secWarn);
-        }}
-        onAuthSuccess={() => {
-          setAuthScreenSuccessNotice(null);
-          navigateToTab('home', 'all');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
     );
   }
 
@@ -2519,7 +2484,7 @@ export default function App() {
             onOpenChangePassword={handleOpenChangePassword}
             onSignOut={handleSignOut}
             notificationsOpen={notificationsOpen}
-            onSetNotificationsOpen={setNotificationsOpen}
+            onSetNotificationsOpen={handleSetNotificationsOpenGated}
             continueWatchingItems={sidebarContinueWatching}
           />
 
@@ -2791,8 +2756,10 @@ export default function App() {
               onRemoveFromWatchlist={handleRemoveFromWatchlist}
               onToggleFavourite={handleToggleFavourite}
               onUpdateWatchlistDetails={handleUpdateWatchlistDetails}
-              onSetJournalRating={setJournalRating}
-              onSaveJournalNote={setJournalNote}
+              onSetJournalRating={handleSetJournalRatingGated}
+              onSaveJournalNote={handleSetJournalNoteGated}
+              isAuthenticated={isAuthenticated}
+              onRequireAuth={requireAuth}
               watchedEpisodes={activeWatchedEpisodes}
               onToggleEpisodeWatched={handleToggleEpisodeWatched}
               onToggleSeasonWatched={handleToggleSeasonWatched}
@@ -2884,10 +2851,17 @@ export default function App() {
             <AuthModal
               key="auth-modal"
               isOpen={isAuthModalOpen}
-              onClose={() => setIsAuthModalOpen(false)}
+              onClose={handleCloseAuthModal}
               supabaseConfigured={supabaseConfigured}
               securityWarning={securityWarning}
-              initialMode={authModalMode}
+              initialMode={authModalState.mode}
+              reason={authModalState.reason}
+              initialEmail={authScreenInitialEmail}
+              initialSuccessNotice={authScreenSuccessNotice}
+              onSupabaseReconnected={(configured, secWarn) => {
+                setSupabaseConfigured(configured);
+                setSecurityWarning(secWarn);
+              }}
             />
           )}
         </AnimatePresence>

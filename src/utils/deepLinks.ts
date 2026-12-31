@@ -59,7 +59,7 @@ export function parseTitleDeepLink(search: string): ParsedTitleDeepLink | null {
 
     const mediaType: MediaType = match[1].toLowerCase() === 'tv' ? 'tv' : 'movie';
     const rawId = match[2].trim();
-    if (!rawId || /[\s<>"{}|\\^`]/.test(rawId)) return null;
+    if (!rawId || !/^[a-zA-Z0-9_-]{1,80}$/.test(rawId)) return null;
 
     if (/^\d+$/.test(rawId)) {
       const tmdbId = parseInt(rawId, 10);

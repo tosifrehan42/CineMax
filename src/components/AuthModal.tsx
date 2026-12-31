@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
+  ensureSupabaseClient,
   formatAuthErrorMessage,
   requestPasswordResetEmail,
   signInWithEmail,
   signUpWithEmail,
-  SUPABASE_SCHEMA_SQL,
 } from '../services/supabaseClient';
 import {
   mobileModalOpacityVariants,
@@ -23,10 +23,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
-  Copy,
-  Check,
-  Database,
-  ShieldCheck,
   Eye,
   EyeOff,
   ArrowLeft,
@@ -39,6 +35,10 @@ interface AuthModalProps {
   supabaseConfigured: boolean;
   securityWarning?: string | null;
   initialMode?: 'signin' | 'signup' | 'forgot_password';
+  reason?: string;
+  initialEmail?: string;
+  initialSuccessNotice?: string | null;
+  onSupabaseReconnected?: (configured: boolean, warning: string | null) => void;
   onAuthSuccess?: () => void;
 }
 
@@ -48,29 +48,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   supabaseConfigured,
   securityWarning,
   initialMode = 'signin',
+  reason,
+  initialEmail = '',
+  initialSuccessNotice = null,
+  onSupabaseReconnected,
   onAuthSuccess,
 }) => {
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot_password'>(
     initialMode
   );
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [showSqlHelper, setShowSqlHelper] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(initialSuccessNotice);
   const { prefersReducedMotion, isMobileViewport } = useCinematicMotion();
 
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
       setErrorMsg(null);
-      setSuccessMsg(null);
+      setSuccessMsg(initialSuccessNotice || null);
+      if (initialEmail) {
+        setEmail(initialEmail);
+      }
     }
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, initialEmail, initialSuccessNotice]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -83,12 +88,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleCopySql = () => {
-    navigator.clipboard?.writeText(SUPABASE_SCHEMA_SQL);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
@@ -96,11 +95,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMsg(null);
 
     if (!supabaseConfigured) {
-      setErrorMsg(
-        securityWarning ||
-          'Supabase credentials are not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in AI Studio Secrets.'
-      );
-      return;
+      const recheck = await ensureSupabaseClient();
+      onSupabaseReconnected?.(recheck.configured, recheck.securityWarning);
+      if (!recheck.configured) {
+        setErrorMsg(
+          recheck.securityWarning ||
+            securityWarning ||
+            'Supabase credentials are not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in AI Studio Secrets.'
+        );
+        return;
+      }
     }
 
     const cleanEmail = email.trim();
@@ -186,7 +190,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       initial="hidden"
       animate="visible"
       exit="exit"
-      className="fixed inset-0 z-[70] overflow-y-auto cm-glass-backdrop flex items-center justify-center p-4"
+      className="fixed inset-0 z-[70] overflow-y-auto cm-glass-backdrop flex items-center justify-center pt-[calc(var(--cm-safe-top,env(safe-area-inset-top,0px))+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] px-4"
     >
       <div className="fixed inset-0" onClick={onClose} />
 
@@ -220,7 +224,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <p className="text-xs text-[#6B7280] dark:text-[#a1a1aa]">
                 {mode === 'forgot_password'
                   ? 'Receive a secure password recovery link via email'
-                  : 'Cloud-synced watchlist, favourites & viewing journal'}
+                  : reason?.trim() ||
+                    'Cloud-synced watchlist, favourites & viewing journal'}
               </p>
             </div>
           </div>
@@ -457,53 +462,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
             </div>
           )}
-        </form>
 
-        {/* Footer with SQL Schema & RLS Helper */}
-        <div className="px-6 py-4 bg-[#F3F4F6] dark:bg-[#111218] border-t border-[#E5E7EB] dark:border-white/[0.08] space-y-3">
-          <div className="flex items-center justify-between text-xs text-[#6B7280] dark:text-[#a1a1aa]">
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-              <span>Protected by PostgreSQL Row Level Security</span>
-            </span>
+          <div className="pt-0.5 text-center">
             <button
               type="button"
-              onClick={() => setShowSqlHelper((prev) => !prev)}
-              className="text-[#E11D2E] dark:text-[#fb7185] hover:text-[#C81827] dark:hover:text-[#fda4af] font-medium flex items-center gap-1"
+              onClick={onClose}
+              className="text-xs font-medium text-[#6B7280] dark:text-[#a1a1aa] hover:text-[#111827] dark:hover:text-[#f4f4f5] transition-colors py-1.5 px-3 rounded-lg hover:bg-[#F3F4F6] dark:hover:bg-white/[0.06] cursor-pointer"
             >
-              <Database className="w-3 h-3" />
-              <span>{showSqlHelper ? 'Hide SQL' : 'SQL Schema'}</span>
+              Continue exploring as Guest
             </button>
           </div>
-
-          {showSqlHelper && (
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-[11px] text-[#6B7280] dark:text-[#a1a1aa]">
-                <span>Run in Supabase SQL Editor (also saved at supabase/schema.sql):</span>
-                <button
-                  type="button"
-                  onClick={handleCopySql}
-                  className="px-2 py-1 rounded bg-[#ECEEF2] dark:bg-[#2a2e3d] hover:bg-[#E5E7EB] dark:hover:bg-[#34394c] text-[#111827] dark:text-[#f4f4f5] font-medium flex items-center gap-1"
-                >
-                  {copiedSql ? (
-                    <>
-                      <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3" />
-                      <span>Copy SQL</span>
-                    </>
-                  )}
-                </button>
-              </div>
-              <pre className="max-h-36 overflow-y-auto p-2.5 rounded-lg bg-black/80 border border-[#E5E7EB] text-[10px] font-mono text-[#374151] whitespace-pre">
-                {SUPABASE_SCHEMA_SQL}
-              </pre>
-            </div>
-          )}
-        </div>
+        </form>
       </motion.div>
     </motion.div>
   );

@@ -142,89 +142,89 @@ ALTER TABLE public.watched_episodes ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
 CREATE POLICY "Users can view own profile"
   ON public.profiles FOR SELECT TO authenticated
-  USING (auth.uid() = id);
+  USING ((select auth.uid()) = id);
 
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 CREATE POLICY "Users can insert own profile"
   ON public.profiles FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = id);
+  WITH CHECK ((select auth.uid()) = id);
 
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE TO authenticated
-  USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id);
+  USING ((select auth.uid()) = id)
+  WITH CHECK ((select auth.uid()) = id);
 
 -- Watchlist Policies
 DROP POLICY IF EXISTS "Users can view own watchlist" ON public.watchlist_items;
 CREATE POLICY "Users can view own watchlist"
   ON public.watchlist_items FOR SELECT TO authenticated
-  USING (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can insert own watchlist" ON public.watchlist_items;
 CREATE POLICY "Users can insert own watchlist"
   ON public.watchlist_items FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can update own watchlist" ON public.watchlist_items;
 CREATE POLICY "Users can update own watchlist"
   ON public.watchlist_items FOR UPDATE TO authenticated
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can delete own watchlist" ON public.watchlist_items;
 CREATE POLICY "Users can delete own watchlist"
   ON public.watchlist_items FOR DELETE TO authenticated
-  USING (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id);
 
 -- Watch History Policies
 DROP POLICY IF EXISTS "Users can view own watch history" ON public.watch_history;
 CREATE POLICY "Users can view own watch history"
   ON public.watch_history FOR SELECT TO authenticated
-  USING (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can insert own watch history" ON public.watch_history;
 CREATE POLICY "Users can insert own watch history"
   ON public.watch_history FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can update own watch history" ON public.watch_history;
 CREATE POLICY "Users can update own watch history"
   ON public.watch_history FOR UPDATE TO authenticated
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can delete own watch history" ON public.watch_history;
 CREATE POLICY "Users can delete own watch history"
   ON public.watch_history FOR DELETE TO authenticated
-  USING (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id);
 
 -- Watched Episodes Policies
 DROP POLICY IF EXISTS "Users can view own watched episodes" ON public.watched_episodes;
 CREATE POLICY "Users can view own watched episodes"
   ON public.watched_episodes FOR SELECT TO authenticated
-  USING (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can insert own watched episodes" ON public.watched_episodes;
 CREATE POLICY "Users can insert own watched episodes"
   ON public.watched_episodes FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can update own watched episodes" ON public.watched_episodes;
 CREATE POLICY "Users can update own watched episodes"
   ON public.watched_episodes FOR UPDATE TO authenticated
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can delete own watched episodes" ON public.watched_episodes;
 CREATE POLICY "Users can delete own watched episodes"
   ON public.watched_episodes FOR DELETE TO authenticated
-  USING (auth.uid() = user_id);
+  USING ((select auth.uid()) = user_id);
 
 -- 7. SUPABASE STORAGE: `avatars` BUCKET & FOLDER-SCOPED RLS POLICIES
 -- Note: `public = true` allows public avatar URLs to be viewed by anyone who has the URL,
 -- while upload, update, and delete operations are strictly restricted by RLS to the
--- authenticated user's own `<auth.uid()>/` folder.
+-- authenticated user's own `<user_id>/` folder.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'avatars',
@@ -249,7 +249,7 @@ CREATE POLICY "Users can upload own avatar in own folder"
   ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 DROP POLICY IF EXISTS "Users can update own avatar in own folder" ON storage.objects;
@@ -257,11 +257,11 @@ CREATE POLICY "Users can update own avatar in own folder"
   ON storage.objects FOR UPDATE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (storage.foldername(name))[1] = (select auth.uid())::text
   )
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 DROP POLICY IF EXISTS "Users can delete own avatar in own folder" ON storage.objects;
@@ -269,7 +269,7 @@ CREATE POLICY "Users can delete own avatar in own folder"
   ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 -- 8. ADMIN AUDIT LOGS TABLE (Server-Only via RLS)

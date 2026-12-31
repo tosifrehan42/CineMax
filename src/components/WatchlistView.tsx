@@ -12,11 +12,7 @@ import { PosterGridSkeleton } from './ui/Skeletons';
 import { EmptyState } from './ui/EmptyState';
 import { JournalMap } from '../hooks/useJournal';
 import { getTitleDeepLinkSlug } from '../utils/deepLinks';
-import {
-  parseRuntimeMinutes,
-  SUPABASE_SCHEMA_SQL,
-  SUPABASE_CHECKLIST_MIGRATION_SQL,
-} from '../services/supabaseClient';
+import { parseRuntimeMinutes } from '../services/supabaseClient';
 import {
   Bookmark,
   Trash2,
@@ -26,8 +22,6 @@ import {
   AlertCircle,
   RefreshCw,
   Loader2,
-  Copy,
-  Check,
   UploadCloud,
   Search,
   X,
@@ -90,8 +84,6 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortOption>('date_added');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [copiedSql, setCopiedSql] = useState(false);
-  const [copiedMigrationSql, setCopiedMigrationSql] = useState(false);
 
   // Precompute O(1) media lookup Map so watchlist mapping doesn't run O(W * M) .find() scans
   const allMediaById = useMemo(() => {
@@ -256,18 +248,6 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
     return matches;
   }, [entriesWithMedia, filterStatus, mediaTypeFilter, searchQuery, sortBy]);
 
-  const handleCopySql = () => {
-    navigator.clipboard?.writeText(SUPABASE_SCHEMA_SQL);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
-  };
-
-  const handleCopyMigrationSql = () => {
-    navigator.clipboard?.writeText(SUPABASE_CHECKLIST_MIGRATION_SQL);
-    setCopiedMigrationSql(true);
-    setTimeout(() => setCopiedMigrationSql(false), 2500);
-  };
-
   const resetChecklistFilters = () => {
     setFilterStatus('all');
     setMediaTypeFilter('all');
@@ -290,6 +270,21 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
         return 'bg-[#ECEEF2] dark:bg-[#1f222d] text-[#1F2937] dark:text-[#e4e4e7] border-[#D1D5DB] dark:border-white/[0.12]';
     }
   };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="py-10 sm:py-16 px-2 flex items-center justify-center">
+        <EmptyState
+          className="w-full max-w-lg"
+          icon={<Heart className="w-6 h-6 text-[#DC2626]" />}
+          title="Sign in to unlock your Watchlist & Favorites"
+          description="Save movies and shows to your personal Checklist, mark Favorites, track TV episode progress, and keep everything synced across devices."
+          actionLabel="Sign In / Create Account"
+          onAction={() => onOpenAuthModal?.('signin')}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 sm:space-y-7 pb-10 sm:pb-16">
@@ -393,25 +388,9 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
               Optional Database Upgrade: Enable Cloud Sync for On Hold, Dropped & TV Episodes
             </p>
             <p className="text-[#991B1B]/85 dark:text-[#fda4af]/85">
-              Your changes are preserved locally. Copy and run the non-destructive Checklist Migration SQL in your Supabase SQL Editor to sync all 5 statuses and episode progress to the cloud.
+              Your changes are preserved locally. An administrator can run the latest migration from <code className="font-mono">supabase/schema.sql</code> in the Supabase SQL Editor to sync all statuses and episode progress to the cloud.
             </p>
           </div>
-          <button
-            onClick={handleCopyMigrationSql}
-            className="px-3.5 py-2 rounded-xl bg-[#E11D2E] hover:bg-[#C81827] text-white font-bold flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-          >
-            {copiedMigrationSql ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Migration SQL Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" />
-                <span>Copy Migration SQL</span>
-              </>
-            )}
-          </button>
         </div>
       )}
 
@@ -428,22 +407,9 @@ const WatchlistViewComponent: React.FC<WatchlistViewProps> = ({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {(schemaMissing || migrationNeeded) && (
-                <button
-                  onClick={schemaMissing ? handleCopySql : handleCopyMigrationSql}
-                  className="px-3 py-1.5 rounded-lg bg-[#ECEEF2] dark:bg-[#1f222d] hover:bg-[#E5E7EB] dark:hover:bg-[#2a2e3d] text-[#111827] dark:text-[#f4f4f5] font-medium flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  {copiedSql || copiedMigrationSql ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                      <span>SQL Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy SQL Schema</span>
-                    </>
-                  )}
-                </button>
+                <span className="px-3 py-1.5 rounded-lg bg-[#ECEEF2] dark:bg-[#1f222d] text-[#374151] dark:text-[#d4d4d8] font-mono text-[11px] whitespace-nowrap">
+                  See supabase/schema.sql
+                </span>
               )}
               {onRetry && (
                 <button

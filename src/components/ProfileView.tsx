@@ -22,8 +22,6 @@ import {
 } from '../utils/motionSystem';
 import {
   parseRuntimeMinutes,
-  SUPABASE_SCHEMA_SQL,
-  SUPABASE_AVATARS_BUCKET_SQL,
   validateAvatarFile,
   MAX_AVATAR_INPUT_BYTES,
 } from '../services/supabaseClient';
@@ -45,7 +43,6 @@ import {
   RefreshCw,
   Loader2,
   Check,
-  Copy,
   X,
   Flame,
   Camera,
@@ -151,8 +148,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [editGenres, setEditGenres] = useState<string[]>([]);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFormError, setProfileFormError] = useState<string | null>(null);
-  const [copiedSql, setCopiedSql] = useState(false);
-  const [copiedBucketSql, setCopiedBucketSql] = useState(false);
 
   // Avatar Upload, Crop & Removal State
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -261,12 +256,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
-  const handleCopyBucketSql = () => {
-    navigator.clipboard?.writeText(SUPABASE_AVATARS_BUCKET_SQL);
-    setCopiedBucketSql(true);
-    setTimeout(() => setCopiedBucketSql(false), 2500);
-  };
-
   const openEditModal = () => {
     setEditDisplayName(
       userProfile?.displayName || userEmail?.split('@')[0] || 'Cinema Enthusiast'
@@ -301,12 +290,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setEditGenres((prev) =>
       prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]
     );
-  };
-
-  const handleCopySql = () => {
-    navigator.clipboard?.writeText(SUPABASE_SCHEMA_SQL);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
   };
 
   // Merge watched history items with completed watchlist items for comprehensive real stats
@@ -656,6 +639,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       ? 'Active Viewer'
       : 'New Member';
 
+  if (!isAuthenticated) {
+    return (
+      <div className="py-10 sm:py-16 px-2 flex items-center justify-center">
+        <EmptyState
+          className="w-full max-w-lg"
+          icon={<BookOpen className="w-6 h-6 text-[#DC2626]" />}
+          title="Sign in to unlock your Personal Journal & Cinema Insights"
+          description="Track watch hours, top genres, franchise progress, personal 1–10 ratings, and private journal entries synced to your CineMax account."
+          actionLabel="Sign In / Create Account"
+          onAction={() => onOpenAuthModal?.('signin')}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 sm:space-y-8 pb-10 sm:pb-16">
       {/* Signed-Out Callout Banner */}
@@ -699,22 +697,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {schemaMissing && (
-              <button
-                onClick={handleCopySql}
-                className="px-3 py-1.5 rounded-lg bg-[#ECEEF2] hover:bg-[#E5E7EB] text-[#111827] font-medium flex items-center gap-1.5 whitespace-nowrap"
-              >
-                {copiedSql ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>SQL Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy SQL Schema</span>
-                  </>
-                )}
-              </button>
+              <span className="px-3 py-1.5 rounded-lg bg-[#ECEEF2] dark:bg-[#1f222d] text-[#374151] dark:text-[#d4d4d8] font-mono text-[11px] whitespace-nowrap">
+                See supabase/schema.sql
+              </span>
             )}
             {onRetry && (
               <button
@@ -751,23 +736,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {bucketSetupNeeded && (
-              <button
-                type="button"
-                onClick={handleCopyBucketSql}
-                className="px-3 py-1.5 rounded-lg bg-[#E11D2E] text-white font-bold text-xs flex items-center gap-1.5 hover:bg-[#C81827]"
-              >
-                {copiedBucketSql ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>SQL Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Avatars Storage SQL</span>
-                  </>
-                )}
-              </button>
+              <span className="px-3 py-1.5 rounded-lg bg-[#ECEEF2] dark:bg-[#1f222d] text-[#374151] dark:text-[#d4d4d8] font-mono text-[11px] whitespace-nowrap">
+                See supabase/schema.sql
+              </span>
             )}
             <button
               type="button"

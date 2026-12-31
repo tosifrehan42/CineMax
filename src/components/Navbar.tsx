@@ -434,7 +434,7 @@ export interface NavbarProps {
   isAdmin?: boolean;
   userProfile?: UserProfile | null;
   userEmail?: string | null;
-  onOpenAuthModal?: (mode?: 'signin' | 'signup') => void;
+  onOpenAuthModal?: (mode?: 'signin' | 'signup', reason?: string) => void;
   onOpenChangePassword?: () => void;
   onSignOut?: () => void;
   notificationsOpen?: boolean;
@@ -822,7 +822,13 @@ const NavbarComponent: React.FC<NavbarProps> = ({
           <div ref={notifRef} className="relative">
             <button
               type="button"
-              onClick={() => setNotifOpen(!notifOpen)}
+              onClick={() => {
+                if (!isAuthenticated) {
+                  onOpenAuthModal?.('signin', 'Sign in to view Upcoming & Sync Alerts');
+                  return;
+                }
+                setNotifOpen(!notifOpen);
+              }}
               aria-label="Upcoming releases and sync alerts"
               aria-expanded={notifOpen}
               className="relative w-10 h-10 rounded-full bg-white dark:bg-[#1a1c26] border border-[#E5E7EB] dark:border-white/10 hover:border-[#D1D5DB] dark:hover:border-white/20 text-[#374151] dark:text-[#d4d4d8] hover:text-[#111827] dark:hover:text-white flex items-center justify-center shadow-xs transition-colors"
@@ -851,7 +857,17 @@ const NavbarComponent: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Profile Avatar Pill Dropdown */}
+          {/* Profile Avatar Pill Dropdown (Authenticated) or Compact Sign In Button (Guest) */}
+          {!isAuthenticated ? (
+            <button
+              type="button"
+              onClick={() => onOpenAuthModal?.('signin')}
+              className="flex items-center gap-2 h-10 px-4 rounded-full bg-[#DC2626] hover:bg-[#b91c1c] text-white text-[13px] font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogIn className="w-4 h-4 shrink-0" />
+              <span>Sign In</span>
+            </button>
+          ) : (
           <div ref={profileRef} className="relative">
             <button
               type="button"
@@ -956,6 +972,7 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
+          )}
         </div>
       </header>
 
@@ -982,7 +999,13 @@ const NavbarComponent: React.FC<NavbarProps> = ({
 
             <button
               type="button"
-              onClick={() => setNotifOpen(!notifOpen)}
+              onClick={() => {
+                if (!isAuthenticated) {
+                  onOpenAuthModal?.('signin', 'Sign in to view Upcoming & Sync Alerts');
+                  return;
+                }
+                setNotifOpen(!notifOpen);
+              }}
               aria-label="Alerts & Sync"
               className="relative w-10 h-10 rounded-full bg-[#F3F4F6] dark:bg-white/[0.08] hover:bg-[#E5E7EB] dark:hover:bg-white/[0.14] text-[#111827] dark:text-[#f4f4f5] flex items-center justify-center transition-colors"
             >
@@ -992,23 +1015,35 @@ const NavbarComponent: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => onTabChange('profile')}
-              aria-label="Profile"
-              className="w-9 h-9 rounded-full overflow-hidden border border-[#E5E7EB] dark:border-white/15 bg-[#111827] dark:bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0"
-            >
-              {showAvatarImg ? (
-                <img
-                  src={userProfile!.avatarUrl!}
-                  alt={displayName}
-                  onError={() => setAvatarLoadError(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                avatarInitials || 'U'
-              )}
-            </button>
+            {!isAuthenticated ? (
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal?.('signin')}
+                aria-label="Sign In"
+                className="h-9 px-3 rounded-full bg-[#DC2626] hover:bg-[#b91c1c] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 whitespace-nowrap shadow-xs transition-colors cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span>Sign In</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onTabChange('profile')}
+                aria-label="Profile"
+                className="w-9 h-9 rounded-full overflow-hidden border border-[#E5E7EB] dark:border-white/15 bg-[#111827] dark:bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0"
+              >
+                {showAvatarImg ? (
+                  <img
+                    src={userProfile!.avatarUrl!}
+                    alt={displayName}
+                    onError={() => setAvatarLoadError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  avatarInitials || 'U'
+                )}
+              </button>
+            )}
 
             <div ref={mobileMenuRef} className="relative">
               <button

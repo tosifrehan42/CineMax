@@ -812,7 +812,55 @@ function getAllowedCorsOrigins(): Set<string> {
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   const httpServer = http.createServer(app);
+
+  // Baseline HTTP security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (process.env.NODE_ENV === 'production') {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains'
+      );
+    }
+    next();
+  });
+
+  // In-memory per-IP rate limiter for /api/* routes (returns 429 + Retry-After)
+  const API_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+  const API_RATE_LIMIT_MAX_REQUESTS = 180;
+  const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+  app.use('/api', (req, res, next) => {
+    if (req.method === 'OPTIONS') return next();
+    const now = Date.now();
+    const clientKey = req.ip || req.socket.remoteAddress || 'unknown';
+    let bucket = apiRateBuckets.get(clientKey);
+    if (!bucket || now >= bucket.resetAt) {
+      bucket = { count: 1, resetAt: now + API_RATE_LIMIT_WINDOW_MS };
+      apiRateBuckets.set(clientKey, bucket);
+      if (apiRateBuckets.size > 5000) {
+        for (const [k, v] of apiRateBuckets.entries()) {
+          if (now >= v.resetAt) apiRateBuckets.delete(k);
+        }
+      }
+      return next();
+    }
+    bucket.count += 1;
+    if (bucket.count > API_RATE_LIMIT_MAX_REQUESTS) {
+      const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({
+        error: 'Too many requests. Please wait a moment and try again.',
+      });
+    }
+    return next();
+  });
 
   // Explicit CORS middleware for https://tosifrehan42.github.io and approved origins (never wildcard '*' on privileged routes)
   app.use((req, res, next) => {
@@ -853,7 +901,7 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
 
   // 0. Render / Load Balancer Health Check Endpoint (/healthz)
   app.get('/healthz', (_req, res) => {
@@ -919,11 +967,11 @@ async function startServer() {
 
   // 2. Paginated Catalogue & Search Endpoint
   app.get('/api/catalogue', async (req, res) => {
-    const category = String(req.query.category || 'discover');
-    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const category = String(req.query.category || 'discover').slice(0, 64);
+    const page = Math.min(500, Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1));
     const bypassCache = req.query.refresh === 'true' || req.query.refresh === '1';
     const rawType = String(req.query.type || 'all') as 'all' | 'movie' | 'tv';
-    const query = String(req.query.query || '').replace(/\s+/g, ' ').trim();
+    const query = String(req.query.query || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     const effectiveType: 'all' | 'movie' | 'tv' =
       rawType === 'movie' || rawType === 'tv'
         ? rawType
@@ -934,17 +982,26 @@ async function startServer() {
         : category.includes('_tv')
         ? 'tv'
         : 'all';
-    const genre = String(req.query.genre || 'All');
-    const mood = String(req.query.mood || 'all');
-    const yearFilter = String(req.query.year || 'All');
-    const languageFilter = String(req.query.language || 'all').toLowerCase();
-    const sortBy = String(req.query.sortBy || (query ? 'relevance' : 'popularity')) as
+    const genre = String(req.query.genre || 'All').slice(0, 48);
+    const mood = String(req.query.mood || 'all').slice(0, 48);
+    const yearFilter = String(req.query.year || 'All').slice(0, 16);
+    const languageFilter = String(req.query.language || 'all').toLowerCase().slice(0, 16);
+    const ALLOWED_SORTS = new Set(['relevance', 'popularity', 'rating', 'year', 'title']);
+    const rawSortBy = String(req.query.sortBy || (query ? 'relevance' : 'popularity'));
+    const sortBy = (ALLOWED_SORTS.has(rawSortBy)
+      ? rawSortBy
+      : query
+      ? 'relevance'
+      : 'popularity') as
       | 'relevance'
       | 'popularity'
       | 'rating'
       | 'year'
       | 'title';
-    const minRating = parseFloat(String(req.query.minRating || '0')) || 0;
+    const parsedMinRating = parseFloat(String(req.query.minRating || '0'));
+    const minRating = Number.isFinite(parsedMinRating)
+      ? Math.min(10, Math.max(0, parsedMinRating))
+      : 0;
 
     const tmdbKey = getTmdbKey();
     const tmdbOpts = { bypassCache };
@@ -1711,9 +1768,9 @@ async function startServer() {
         tmdbConfigured: false,
         provider: 'live_open_catalog',
       });
-    } catch (err: any) {
+    } catch {
       return res.status(500).json({
-        error: err.message || 'Failed to load catalogue',
+        error: 'Failed to load catalogue. Please try again shortly.',
         tmdbConfigured: false,
         provider: 'live_open_catalog',
       });
@@ -1776,8 +1833,8 @@ async function startServer() {
           .map((r) => mapTmdbItemToMediaItem(r, mediaType));
 
         return res.json({ item: baseItem, similar });
-      } catch (err: any) {
-        return res.status(502).json({ error: err.message || 'Failed to load TMDB title details' });
+      } catch {
+        return res.status(502).json({ error: 'Failed to load title details.' });
       }
     }
 
@@ -1797,6 +1854,7 @@ async function startServer() {
     };
     if (id.startsWith('tvmaze-tv-')) {
       const showId = id.replace('tvmaze-tv-', '');
+      if (/^\d+$/.test(showId)) {
       try {
         const [castRes, epRes] = await Promise.allSettled([
           enriched.cast.length === 0
@@ -1842,6 +1900,7 @@ async function startServer() {
       } catch {
         // Ignore optional enrichment failure
       }
+      }
     }
 
     const similar = catalog
@@ -1859,7 +1918,10 @@ async function startServer() {
   // 4. TV Series Season Episodes Endpoint (/api/tv/:id/season/:seasonNumber)
   app.get('/api/tv/:id/season/:seasonNumber', async (req, res) => {
     const { id } = req.params;
-    const seasonNumber = Math.max(1, parseInt(String(req.params.seasonNumber || '1'), 10) || 1);
+    const seasonNumber = Math.min(
+      200,
+      Math.max(1, parseInt(String(req.params.seasonNumber || '1'), 10) || 1)
+    );
     const tmdbKey = getTmdbKey();
     const canonicalIdentity = extractCanonicalTmdbIdentity(id, 'tv');
 
@@ -1885,9 +1947,9 @@ async function startServer() {
           name: seasonData?.name || `Season ${seasonNumber}`,
           episodes,
         });
-      } catch (err: any) {
+      } catch {
         return res.status(502).json({
-          error: err?.message || `Failed to load Season ${seasonNumber} episodes from TMDB.`,
+          error: `Failed to load Season ${seasonNumber} episodes.`,
           seasonNumber,
           name: `Season ${seasonNumber}`,
           episodes: [],
@@ -1898,6 +1960,14 @@ async function startServer() {
     // Path B: TVMaze Season Episodes for tvmaze-tv-*
     if (id.startsWith('tvmaze-tv-')) {
       const showId = id.replace('tvmaze-tv-', '');
+      if (!/^\d+$/.test(showId)) {
+        return res.status(400).json({
+          error: 'Invalid series identifier.',
+          seasonNumber,
+          name: `Season ${seasonNumber}`,
+          episodes: [],
+        });
+      }
       try {
         const epRes = await fetch(`https://api.tvmaze.com/shows/${showId}/episodes`);
         if (epRes.ok) {
@@ -1920,9 +1990,9 @@ async function startServer() {
             });
           }
         }
-      } catch (err: any) {
+      } catch {
         return res.status(502).json({
-          error: err?.message || `Failed to load Season ${seasonNumber} episodes from TVMaze.`,
+          error: `Failed to load Season ${seasonNumber} episodes.`,
           seasonNumber,
           name: `Season ${seasonNumber}`,
           episodes: [],
@@ -2296,9 +2366,13 @@ async function startServer() {
 
   app.get('/api/trailer/:type/:id', async (req, res) => {
     const rawType: 'movie' | 'tv' = req.params.type === 'tv' ? 'tv' : 'movie';
-    const rawId = String(req.params.id || '').trim();
-    const titleHint = String(req.query.title || '').trim();
-    const yearHint = parseInt(String(req.query.year || ''), 10) || undefined;
+    const rawId = String(req.params.id || '').trim().slice(0, 80);
+    const titleHint = String(req.query.title || '').trim().slice(0, 140);
+    const parsedYear = parseInt(String(req.query.year || ''), 10);
+    const yearHint =
+      Number.isFinite(parsedYear) && parsedYear >= 1888 && parsedYear <= 2100
+        ? parsedYear
+        : undefined;
     const bypassCache = req.query.refresh === 'true' || req.query.refresh === '1';
 
     const searchQueryParts = [
@@ -2486,7 +2560,7 @@ async function startServer() {
         trailerResultCache.set(cacheKey, { timestamp: Date.now(), data: payload });
       }
       return res.json(payload);
-    } catch (err: any) {
+    } catch {
       return res.status(502).json({
         status: 'error',
         tmdbId: null,
@@ -2494,7 +2568,7 @@ async function startServer() {
         primaryVideo: null,
         videos: [],
         youtubeSearchUrl,
-        reason: err?.message || 'Failed to fetch trailer metadata from TMDB.',
+        reason: 'Failed to fetch trailer metadata.',
       } satisfies TrailerLookupResult);
     }
   });
@@ -2520,8 +2594,8 @@ async function startServer() {
 
   app.get('/api/online-sources/:type/:id', async (req, res) => {
     const rawType: 'movie' | 'tv' = req.params.type === 'tv' ? 'tv' : 'movie';
-    const rawId = String(req.params.id || '').trim();
-    const titleHint = String(req.query.title || '').trim();
+    const rawId = String(req.params.id || '').trim().slice(0, 80);
+    const titleHint = String(req.query.title || '').trim().slice(0, 140);
 
     const canonical = extractCanonicalTmdbIdentity(rawId, rawType);
     const baseLookup = lookupOnlinePlaybackSources({
@@ -2696,7 +2770,7 @@ async function startServer() {
   });
 
   // 5. Server-Side Admin API Route (Mirrors `supabase/functions/admin-users`)
-  app.post('/api/admin/users', express.json(), async (req, res) => {
+  app.post('/api/admin/users', async (req, res) => {
     const rawSupabaseUrl = (
       process.env.VITE_SUPABASE_URL ||
       process.env.SUPABASE_URL ||
@@ -2767,6 +2841,26 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
+
+  // Global Express error handler to avoid leaking stack traces or internal paths
+  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) return next(err);
+    const statusCode =
+      typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+        ? err.status
+        : typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+        ? err.statusCode
+        : 500;
+    if (statusCode === 413) {
+      return res.status(413).json({ error: 'Request payload is too large.' });
+    }
+    if (err?.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'Malformed JSON request body.' });
+    }
+    return res.status(statusCode).json({
+      error: statusCode >= 500 ? 'Internal server error.' : 'Request could not be processed.',
+    });
+  });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`CineMax server running on http://0.0.0.0:${PORT}`);
